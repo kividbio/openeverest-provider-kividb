@@ -1,0 +1,79 @@
+# Replication topology: one KiviDB master (a single shard) and N replicas.
+# This file defines both the structural topology and its UI rendering.
+#
+# Sharded clusters (the operator's spec.shards) would be a separate topology;
+# it is not implemented yet.
+
+config:
+  components:
+    engine:
+      defaults:
+        replicas: 2
+      supportedFields:
+        properties:
+          storage: {}
+          resources: {}
+          # Replicas besides the single master (operator spec.replicas).
+          replicas: {minimum: 0}
+
+ui:
+  sections:
+    basicInfo:
+      label: Basic Information
+      description: Provide the basic information for your new database.
+      components:
+        version:
+          uiType: select
+          path: spec.version
+          fieldParams:
+            label: Database Version
+            optionsPath: spec.versions
+            optionsPathConfig:
+              labelPath: name
+              valuePath: name
+            modes:
+              edit:
+                disabled: true
+          validation:
+            required: true
+    resources:
+      label: Resources
+      description: Configure the replicas and resources for your database.
+      components:
+        numberOfReplicas:
+          uiType: number
+          path: spec.components.engine.replicas
+          fieldParams:
+            label: Number of replicas
+            defaultValue: 2
+            step: 1
+          validation:
+            required: true
+            int: true
+            min: 0
+            max: 10
+        resources:
+          uiType: group
+          groupType: line
+          components:
+            cpu:
+              uiType: quantity
+              path: spec.components.engine.resources.limits.cpu
+              fieldParams:
+                label: CPU
+                defaultValue: 1
+            memory:
+              uiType: quantity
+              path: spec.components.engine.resources.limits.memory
+              fieldParams:
+                label: Memory
+                defaultValue: 1Gi
+            disk:
+              uiType: quantity
+              path: spec.components.engine.storage.size
+              fieldParams:
+                label: Disk
+                defaultValue: 10Gi
+  sectionsOrder:
+  - basicInfo
+  - resources

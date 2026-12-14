@@ -1,0 +1,38 @@
+# Expected outcome of the create-instance step: the accepted Instance and the
+# kividb-operator resources the provider must create from it. Chainsaw asserts
+# are partial: only the fields listed here are checked.
+#
+# NOT RUN: this suite has never been executed (no cluster was available).
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: test-instance
+spec:
+  providerRef:
+    name: kividb
+---
+apiVersion: kividb.io/v1alpha1
+kind: KividbCluster
+metadata:
+  name: test-instance
+spec:
+  replicas: 1
+  port: 6380
+  storage:
+    size: 10Gi
+  aclConfigRef:
+    name: test-instance
+---
+apiVersion: kividb.io/v1alpha1
+kind: KividbAclConfig
+metadata:
+  name: test-instance
+spec:
+  requirePassSecretRef:
+    name: test-instance-password
+    key: password
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: test-instance-password

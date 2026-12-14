@@ -1,0 +1,16 @@
+# The smallest valid Instance of this provider: the replication topology with
+# the engine's required volume size.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 10Gi

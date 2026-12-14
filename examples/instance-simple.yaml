@@ -1,0 +1,15 @@
+# Minimal Instance: defaults for version and replicas, one volume size.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kividb-simple
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 10Gi

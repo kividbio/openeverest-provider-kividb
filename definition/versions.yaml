@@ -1,0 +1,30 @@
+# Component type version catalog.
+# Images are the KiviDB engine images the kividb-operator runs verbatim
+# (spec.image). The tags exist on docker.io/kividb/kividb (and, per the
+# operator docs, on ghcr.io/kividbio/kividb).
+#
+# Only the standard variant is offered for now (no TLS listener, no Lua). The
+# "-tls", "-lua" and "-full" tags are not exposed yet: see README, "Not yet".
+
+componentTypes:
+  kividb:
+    defaultVersion: "1.2.2"
+    versions:
+    - version: "1.2.2"
+      image: docker.io/kividb/kividb:v1.2.2
+    - version: "1.2.1"
+      image: docker.io/kividb/kividb:v1.2.1
+      # 1.2.1 is the engine kividb-operator 0.7.1 defaults to, but 1.2.2 fixes
+      # a server-wide hang; keep 1.2.1 selectable for existing clusters.
+      deprecated: true
+
+# Version bundles: the "version" users pick (spec.version on the Instance).
+# The bundle named by defaultVersion is used when spec.version is omitted.
+defaultVersion: "1.2.2"
+versions:
+- name: "1.2.2"
+  components:
+    engine: "1.2.2"
+- name: "1.2.1"
+  components:
+    engine: "1.2.1"

@@ -1,0 +1,26 @@
+# Provider identity and component definitions.
+# Component types define what software each component runs (e.g. kividb).
+# Component names are the logical roles used in topologies (e.g. engine).
+#
+# For more details, see github.com/openeverest/provider-sdk/blob/main/PROVIDER_DEVELOPMENT.md.
+
+# The name of the Provider CR this repository ships, and the value users put in
+# spec.providerRef.name on an Instance. Keep it in sync with
+# common.ProviderName and the chart's provider.name value.
+name: kividb
+
+# Components map logical component names to their type.
+# The type must match a key in versions.yaml's componentTypes.
+components:
+  # engine runs the KiviDB server and backs the KividbCluster resource.
+  engine:
+    type: kividb
+
+# Component types: the kind of the software each type runs, published as
+# Provider.spec.componentTypes.<type>.kind and matched by monitoring classes.
+# KiviDB speaks the Redis protocol; the kind is a free-form name here and must
+# be revisited when monitoring support is added (monitoring classes filter on
+# it).
+componentTypes:
+  kividb:
+    kind: kividb

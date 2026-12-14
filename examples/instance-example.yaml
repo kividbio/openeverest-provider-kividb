@@ -1,0 +1,29 @@
+# Example Instance: a KiviDB master with two replicas.
+#
+# Prerequisites:
+#   1. OpenEverest (2.0 alpha or newer) installed
+#   2. kividb-operator 0.7.1 installed
+#   3. This provider's chart installed (creates the Provider CR)
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kividb-example
+  namespace: default
+spec:
+  providerRef:
+    name: kividb
+  # Version bundle; omit for the provider's default.
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      # Replicas besides the master (0 = master only).
+      replicas: 2
+      resources:
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      storage:
+        size: 10Gi
