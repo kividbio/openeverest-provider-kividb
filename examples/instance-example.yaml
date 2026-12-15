@@ -1,9 +1,9 @@
 # Example Instance: a KiviDB master with two replicas.
 #
 # Prerequisites:
-#   1. OpenEverest (2.0 alpha or newer) installed
-#   2. kividb-operator 0.7.1 installed
-#   3. This provider's chart installed (creates the Provider CR)
+#   1. OpenEverest 2.0.0-alpha.1 installed
+#   2. This provider's chart installed (creates the Provider CR and, by
+#      default, installs kividb-operator 0.7.1)
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:
@@ -16,6 +16,11 @@ spec:
   version: "1.2.2"
   topology:
     type: replication
+  # Instance-wide parameters. volumesOnDelete: Retain (the default) keeps the
+  # volumes when the Instance is deleted, and a new Instance with the same
+  # name gets the data back; Delete removes them.
+  parameters:
+    volumesOnDelete: Retain
   components:
     engine:
       type: kividb
