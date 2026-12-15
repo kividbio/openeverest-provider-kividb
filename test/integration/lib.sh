@@ -289,3 +289,12 @@ secret_key_is() {
   [ "$(kc get secret "$1" -o jsonpath="{.data.$2}" | base64 -d)" = "$3" ]
 }
 
+# cond_is <instance> <condition type> <status>: an Instance condition's status.
+cond_is() {
+  [ "$(cond "$1" "$2")" = "$3" ]
+}
+
+# cond_message <instance> <condition type>: an Instance condition's message.
+cond_message() {
+  kc get instance "$1" -o jsonpath="{.status.conditions[?(@.type==\"$2\")].message}"
+}

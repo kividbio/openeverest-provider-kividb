@@ -60,6 +60,9 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		}
 		status.Converged = false
 	}
+	if status, err = withResizing(c, status); err != nil {
+		return controller.Status{}, fmt.Errorf("check volume sizes: %w", err)
+	}
 
 	// Report the connection details as soon as clients can connect, not only
 	// once the cluster has converged.

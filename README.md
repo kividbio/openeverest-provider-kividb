@@ -299,6 +299,32 @@ spec:
   plaintext client port only); see the kividb-operator documentation on
   external access.
 
+## Volume resize
+
+Raise `spec.components.engine.storage.size` to grow the volumes of a
+running Instance (`examples/instance-resize.yaml`). kividb-operator 0.7.1
+cannot do this itself (a StatefulSet's claim templates cannot change), so
+the provider asks each of the Instance's PersistentVolumeClaims for the new
+size, and the StorageClass's CSI driver grows the volume, online where the
+driver supports it.
+
+- While a claim is smaller than asked, the Instance reports the
+  `StorageResizing` condition ("Growing N volume(s) to 2Gi") and is not
+  converged; it ends when every claim has the size.
+- Only where the class allows it: when the claims' StorageClass does not
+  set `allowVolumeExpansion: true`, the larger size is shown as a warning
+  at admission and the Instance is held (`ReferencesResolved` False) with
+  "StorageClass standard does not allow volume expansion
+  (allowVolumeExpansion is not true), so the volumes stay at 1Gi: set the
+  size back to 1Gi, or move the data to a new Instance on a class that
+  allows expansion". Nothing is changed while it is held; setting the size
+  back releases it. (kind's `standard` class is such a class.)
+- A smaller size is refused at admission ("the volume size cannot
+  shrink"): volumes cannot shrink.
+- Claims created later by a scale-up start at the size the cluster was
+  created with and are grown the same way.
+- Sharded Instances: every shard's claims are grown.
+
 ## What works
 
 | Capability | State |
@@ -310,7 +336,7 @@ spec:
 | Change the version | tested: `spec.version` 1.2.1 -> 1.2.2 rolls the pods, data kept |
 | Delete | tested, with the volumes kept (and picked up by a new Instance of the same name) and with them removed: see "Volumes on delete" |
 | Version list | `definition/versions.yaml`: 1.2.2 (default), 1.2.1 (deprecated) |
-| Resources and volume size | tested |
+| Resources and volume size | tested; growing the volumes too, where the StorageClass allows expansion: see "Volume resize" |
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
 | Status | maps the operator's phase, `Ready` condition, pod roles, `cluster_state` and slot moves to availability and convergence; pods are counted into `status.components` |
@@ -330,8 +356,6 @@ spec:
   (`definition/monitoring.yaml` is untouched).
 - External exposure of a sharded Instance: kividb-operator 0.7.1 makes its
   Services ClusterIP only (see "Exposure" for the manual way).
-- Volume resize: a larger size is accepted but the operator applies it only
-  by hand; a smaller one is refused.
 - Scheduling policy, custom engine config (`KividbConfig`), presets
   (`values.yaml` `presets` is empty).
 

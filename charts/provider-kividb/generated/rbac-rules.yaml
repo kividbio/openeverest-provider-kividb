@@ -8,6 +8,7 @@
     - delete
     - get
     - list
+    - patch
     - watch
 - apiGroups:
     - ""
@@ -182,4 +183,12 @@
     - list
     - patch
     - update
+    - watch
+- apiGroups:
+    - storage.k8s.io
+  resources:
+    - storageclasses
+  verbs:
+    - get
+    - list
     - watch

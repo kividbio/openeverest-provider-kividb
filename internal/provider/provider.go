@@ -2,6 +2,7 @@ package provider
 
 import (
 	batchv1 "k8s.io/api/batch/v1"
+	storagev1 "k8s.io/api/storage/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -31,6 +32,8 @@ func New() *Provider {
 				kividbv1alpha1.AddToScheme,
 				// Backups run as Jobs made from the operator's CronJob.
 				batchv1.AddToScheme,
+				// A volume grows only where its StorageClass allows it.
+				storagev1.AddToScheme,
 			},
 			WatchConfigs: []controller.WatchConfig{
 				// Status() reads the KividbCluster, so its changes must
@@ -39,6 +42,8 @@ func New() *Provider {
 				// The master Service's NodePort or load-balancer address
 				// goes into the connection details.
 				clusterServiceWatch(),
+				// A volume that finishes growing ends StorageResizing.
+				clusterVolumeWatch(),
 			},
 		},
 	}
@@ -91,10 +96,15 @@ func (p *Provider) Sync(c *controller.Context) error {
 	if spec.SnapshotConfigRef, err = reconcileSnapshotConfig(c); err != nil {
 		return err
 	}
-	return c.Apply(&kividbv1alpha1.KividbCluster{
+	if err := c.Apply(&kividbv1alpha1.KividbCluster{
 		ObjectMeta: c.ObjectMeta(c.Name()),
 		Spec:       spec,
-	})
+	}); err != nil {
+		return err
+	}
+	// kividb-operator 0.7.1 does not grow volumes (the StatefulSet's claim
+	// templates are immutable), so the provider asks the claims for the size.
+	return growVolumes(c)
 }
 
 // Cleanup deletes the KividbCluster. The KividbAclConfig and the password

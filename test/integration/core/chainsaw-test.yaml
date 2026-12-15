@@ -321,6 +321,45 @@ spec:
               expect_eq "$(rcli kv GET greeting)" hello-openeverest "data kept"
 
 
+    - name: volume-resize
+      try:
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              # kind's "standard" class does not allow expansion: the larger
+              # size is warned about at admission and holds the Instance.
+              OUT=$(kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"storage":{"size":"2Gi"}}}}}' 2>&1)
+              expect_match "$OUT" 'StorageClass standard does not allow volume expansion' "admission warning"
+              wait_until 120 "the Instance is held (ReferencesResolved False)" cond_is kv ReferencesResolved False
+              expect_match "$(cond_message kv ReferencesResolved)" 'does not allow volume expansion.*set the size back to 1Gi' "held message"
+              expect_eq "$(kc get pvc data-kv-0 -o jsonpath='{.spec.resources.requests.storage}')" 1Gi "the volume stays at 1Gi"
+              kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"storage":{"size":"1Gi"}}}}}'
+              wait_until 120 "references resolved again" cond_is kv ReferencesResolved True
+              wait_ready kv
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "data kept"
+              patch_refused kv '{"spec":{"components":{"engine":{"storage":{"size":"512Mi"}}}}}' 'cannot shrink'
+        - apply:
+            file: 50-expandable-class.yaml
+        - apply:
+            file: 51-resize-instance.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              # A class that allows expansion: the provider patches the
+              # claims and reports StorageResizing until they are that
+              # large (the local-path driver never grows them, so here the
+              # resize stays pending).
+              wait_ready kvr
+              kc patch instance kvr --type merge -p '{"spec":{"components":{"engine":{"storage":{"size":"2Gi"}}}}}'
+              wait_until 120 "both claims ask for 2Gi" field_is pvc data-kvr-1 .spec.resources.requests.storage 2Gi
+              expect_eq "$(kc get pvc data-kvr-0 -o jsonpath='{.spec.resources.requests.storage}')" 2Gi "data-kvr-0 asks for 2Gi"
+              wait_until 120 "StorageResizing reported" cond_is kvr StorageResizing True
+              log "StorageResizing: $(cond_message kvr StorageResizing)"
+              kc patch instance kvr --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
+              delete_instance kvr
+
     - name: delete-keeps-volumes
       try:
         - script:

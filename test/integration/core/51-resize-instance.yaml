@@ -1,0 +1,22 @@
+# A replicated Instance on a StorageClass that allows expansion.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kvr
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      storage:
+        size: 1Gi
+        storageClass: kividb-e2e-expandable

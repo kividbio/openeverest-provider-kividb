@@ -1,0 +1,11 @@
+# A StorageClass that allows expansion, on kind's local-path provisioner
+# (which itself cannot grow a volume: the resize is asked for and stays
+# pending, which is what the suite checks).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: kividb-e2e-expandable
+provisioner: rancher.io/local-path
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete

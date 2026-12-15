@@ -1,0 +1,23 @@
+# Growing the volumes of a running Instance: apply this with a larger
+# storage.size than the Instance was created with. The StorageClass must set
+# allowVolumeExpansion: true; otherwise the Instance is held with a message
+# saying so (set the size back to release it). Volumes cannot shrink.
+#
+#   kubectl get instance kv -o jsonpath='{.status.conditions[?(@.type=="StorageResizing")]}'
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kv
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      storage:
+        size: 20Gi                 # was 10Gi
+        # storageClass: managed-csi  # a class with allowVolumeExpansion: true

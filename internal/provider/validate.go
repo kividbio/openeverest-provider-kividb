@@ -51,9 +51,10 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 			errs = append(errs, field.Forbidden(field.NewPath("spec", "topology", "type"),
 				"cannot change between replication and sharded after creation"))
 		}
-		// The operator applies a larger volume size only by hand and refuses
-		// a smaller one (docs/CONFIGURATION.md, "storage").
-		if oldEngine, ok := in.Old.Spec.Components[common.ComponentEngine]; ok &&
+		// A volume cannot shrink. The exception: a resize the StorageClass
+		// refused (the Instance is held with that message) may be set back;
+		// ValidateReferences still refuses a size below the volumes.
+		if oldEngine, ok := in.Old.Spec.Components[common.ComponentEngine]; ok && !resizeRefusedBefore(in.Old) &&
 			oldEngine.Storage != nil && engine.Storage != nil &&
 			engine.Storage.Size.Cmp(oldEngine.Storage.Size) < 0 {
 			errs = append(errs, field.Forbidden(enginePath.Child("storage", "size"),

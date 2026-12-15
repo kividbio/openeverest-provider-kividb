@@ -152,12 +152,28 @@ provider uses that model rather than an Instance parameter.
   are a manual step documented in the README rather than something the
   provider creates.
 
+### Volume resize (2026-12-15)
+
+The SDK models a resize as the `StorageResizing` operation on the
+Instance; it has no hook beyond Sync. kividb-operator 0.7.1 does not
+propagate a new size (claim templates are immutable), so the provider
+patches the claims itself.
+
+- **Grow only, where the class allows it:** the StorageClass's
+  `allowVolumeExpansion` is checked in `ValidateReferences`, so admission
+  warns and the runtime holds the Instance (`ReferencesResolved` False)
+  with the reason, instead of patching claims Kubernetes would refuse.
+- **Going back:** a size refused for the class may be set back to the
+  volumes' size (otherwise the shrink rule would leave the Instance stuck).
+- **Not rewriting the StatefulSet:** claims created by a later scale-up
+  start at the original size and are grown the same way, rather than
+  recreating the StatefulSet with a new template.
+
 ## Still open
 
 - **Features not built:** monitoring (`definition/monitoring.yaml`, the operator's exporter and
   ServiceMonitor), external exposure of a sharded Instance
-  (the operator creates ClusterIP Services only), volume resize (the
-  operator applies a larger size only by hand).
+  (the operator creates ClusterIP Services only).
 - **Hub submission:** third-party providers install from the OpenEverest Hub
   through an extension formula pointing at the OCI chart. Not submitted; the
   Hub and upstream repositories require DCO sign-off, and these commits are
