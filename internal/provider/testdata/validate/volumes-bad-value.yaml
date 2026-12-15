@@ -1,0 +1,17 @@
+# volumesOnDelete takes Retain or Delete only (the words are case-sensitive).
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  parameters:
+    volumesOnDelete: delete
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 10Gi

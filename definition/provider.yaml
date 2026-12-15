@@ -9,6 +9,10 @@
 # common.ProviderName and the chart's provider.name value.
 name: kividb
 
+# Instance-wide parameters (Instance.spec.parameters), a Go type in
+# definition/types.go: volumesOnDelete (Retain, the default, or Delete).
+parametersSchema: Parameters
+
 # Components map logical component names to their type.
 # The type must match a key in versions.yaml's componentTypes.
 components:

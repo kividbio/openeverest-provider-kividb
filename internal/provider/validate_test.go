@@ -29,6 +29,11 @@ func TestValidate(t *testing.T) {
 			fixture: "testdata/validate/sharded-unknown-parameter.yaml",
 			want:    []string{"spec.topology.parameters.shard"},
 		},
+		{fixture: "testdata/validate/volumes-delete.yaml"},
+		{
+			fixture: "testdata/validate/volumes-bad-value.yaml",
+			want:    []string{"spec.parameters.volumesOnDelete"},
+		},
 	}
 
 	for _, tt := range tests {

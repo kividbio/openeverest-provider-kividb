@@ -1,8 +1,8 @@
 # Replication topology: one KiviDB master (a single shard) and N replicas.
 # This file defines both the structural topology and its UI rendering.
 #
-# Sharded clusters (the operator's spec.shards) would be a separate topology;
-# it is not implemented yet.
+# Sharded clusters (the operator's spec.shards) are the separate "sharded"
+# topology.
 
 config:
   components:
@@ -74,6 +74,22 @@ ui:
               fieldParams:
                 label: Disk
                 defaultValue: 10Gi
+    volumes:
+      label: Volumes on delete
+      description: What happens to the database volumes when the database is deleted.
+      components:
+        volumesOnDelete:
+          uiType: select
+          path: spec.parameters.volumesOnDelete
+          fieldParams:
+            label: When the database is deleted
+            defaultValue: Retain
+            options:
+              - label: "Keep the volumes: a new database with the same name gets the data back"
+                value: Retain
+              - label: "Delete the volumes and the data"
+                value: Delete
   sectionsOrder:
   - basicInfo
   - resources
+  - volumes

@@ -29,3 +29,6 @@ package provider
 // carry those labels into the Instance's status.components: it needs to list
 // and watch pods.
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
+// With spec.parameters.volumesOnDelete: Delete, Cleanup lists the instance's
+// PersistentVolumeClaims and deletes them once its pods are gone.
+// +kubebuilder:rbac:groups="",resources=persistentvolumeclaims,verbs=get;list;watch;delete

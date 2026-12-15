@@ -15,6 +15,27 @@ spec:
     engine:
       type: kividb
   defaultVersion: 1.2.2
+  parametersSchema:
+    openAPIV3Schema:
+      description: |-
+        Parameters are the Instance-wide parameters (Instance.spec.parameters).
+        definition/provider.yaml references this type through parametersSchema,
+        and provider-sdk generate publishes it as the Provider's parametersSchema.
+      properties:
+        volumesOnDelete:
+          default: Retain
+          description: |-
+            VolumesOnDelete says what happens to the instance's volumes (the
+            PersistentVolumeClaims of its KiviDB pods) when the Instance is
+            deleted. Retain, the default, keeps them: an Instance created later
+            with the same name in the same namespace gets them back, data
+            included. Delete removes them once the database pods are gone, and
+            the data with them. It can be changed at any time before the delete.
+          enum:
+            - Retain
+            - Delete
+          type: string
+      type: object
   release:
     version: 0.1.0
   topologies:
@@ -115,9 +136,25 @@ spec:
               uiType: group
           description: Configure the replicas and resources for your database.
           label: Resources
+        volumes:
+          components:
+            volumesOnDelete:
+              fieldParams:
+                defaultValue: Retain
+                label: When the database is deleted
+                options:
+                  - label: 'Keep the volumes: a new database with the same name gets the data back'
+                    value: Retain
+                  - label: Delete the volumes and the data
+                    value: Delete
+              path: spec.parameters.volumesOnDelete
+              uiType: select
+          description: What happens to the database volumes when the database is deleted.
+          label: Volumes on delete
       sectionsOrder:
         - basicInfo
         - resources
+        - volumes
     sharded:
       sections:
         basicInfo:
@@ -189,9 +226,25 @@ spec:
               uiType: group
           description: Configure the shards, replicas and resources for your database.
           label: Resources
+        volumes:
+          components:
+            volumesOnDelete:
+              fieldParams:
+                defaultValue: Retain
+                label: When the database is deleted
+                options:
+                  - label: 'Keep the volumes: a new database with the same name gets the data back'
+                    value: Retain
+                  - label: Delete the volumes and the data
+                    value: Delete
+              path: spec.parameters.volumesOnDelete
+              uiType: select
+          description: What happens to the database volumes when the database is deleted.
+          label: Volumes on delete
       sectionsOrder:
         - basicInfo
         - resources
+        - volumes
   versions:
     - components:
         engine: 1.2.2

@@ -1,0 +1,17 @@
+# volumesOnDelete: Delete is accepted by the published schema.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  parameters:
+    volumesOnDelete: Delete
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 10Gi

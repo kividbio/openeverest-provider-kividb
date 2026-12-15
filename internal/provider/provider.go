@@ -7,6 +7,7 @@ import (
 	kividbv1alpha1 "github.com/kividbio/kividb-operator/api/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
+	"github.com/kividbio/openeverest-provider-kividb/definition"
 	"github.com/kividbio/openeverest-provider-kividb/internal/common"
 )
 
@@ -61,12 +62,22 @@ func (p *Provider) Sync(c *controller.Context) error {
 
 // Cleanup deletes the KividbCluster. The KividbAclConfig and the password
 // Secret carry an owner reference to the Instance and are garbage collected.
-// Persistent volume claims are the operator's to manage (StatefulSet
-// volumeClaimTemplates); whether they are kept on delete is the operator's
-// behaviour and is NOT YET VERIFIED here.
+//
+// The volumes (the PersistentVolumeClaims of the operator's StatefulSets) are
+// kept unless spec.parameters.volumesOnDelete is Delete: then Cleanup waits
+// for the KividbCluster and its pods to be gone and deletes them. Kept
+// volumes are picked up, data included, by an Instance created later with the
+// same name in the same namespace.
 func (p *Provider) Cleanup(c *controller.Context) error {
 	l := log.FromContext(c.Context())
-	l.Info("Cleaning up instance", "name", c.Name())
+	policy := volumesOnDelete(c.Instance())
+	l.Info("Cleaning up instance", "name", c.Name(), "volumesOnDelete", policy)
 
-	return c.Delete(&kividbv1alpha1.KividbCluster{ObjectMeta: c.ObjectMeta(c.Name())})
+	if err := c.Delete(&kividbv1alpha1.KividbCluster{ObjectMeta: c.ObjectMeta(c.Name())}); err != nil {
+		return err
+	}
+	if policy != definition.VolumesDelete {
+		return nil
+	}
+	return deleteVolumes(c)
 }
