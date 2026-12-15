@@ -164,6 +164,12 @@ e2e-cluster-up: ## Create a kind cluster with OpenEverest for the end-to-end sui
 	helm repo add openeverest https://openeverest.github.io/helm-charts/ --force-update
 	helm upgrade --install everest-core openeverest/openeverest --version $(OPENEVEREST_VERSION) \
 		--namespace everest-system --create-namespace --set telemetry=false --wait --timeout 10m
+	$(MAKE) e2e-object-store
+
+.PHONY: e2e-object-store
+e2e-object-store: ## Install the SeaweedFS S3 store the backup steps of the suites use.
+	kubectl apply -f ./dev/resources/seaweedfs.yaml
+	kubectl -n seaweedfs rollout status deploy/seaweedfs --timeout=5m
 
 .PHONY: e2e-cluster-down
 e2e-cluster-down: ## Delete the kind cluster of the end-to-end suites.

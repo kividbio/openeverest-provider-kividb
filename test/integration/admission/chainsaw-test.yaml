@@ -33,6 +33,16 @@ spec:
               refused long-name.yaml 'metadata.name.*at most 40 characters'
               refused no-storage-size.yaml 'spec.components\[engine\].storage.size'
 
+    - name: backup-refusals
+      try:
+        - apply:
+            file: ../backup-storage.yaml
+        - script:
+            content: |
+              . ../lib.sh
+              refused sharded-from-backup.yaml 'spec.dataSource.*cannot restore a backup into a sharded cluster'
+              refused time-retention.yaml 'retention.type.*use type count'
+
     - name: refused-on-update
       try:
         - apply:

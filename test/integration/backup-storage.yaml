@@ -1,0 +1,48 @@
+# A BackupStorage in the test namespace pointing at the SeaweedFS S3 store
+# that `make e2e-object-store` installs (dev/resources/seaweedfs.yaml), and
+# its credentials.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: seaweedfsadmin
+  AWS_SECRET_ACCESS_KEY: seaweedfsadmin
+---
+apiVersion: backup.openeverest.io/v1alpha1
+kind: BackupStorage
+metadata:
+  name: s3
+spec:
+  backupStorageClassRef:
+    name: s3
+  location:
+    objectStore:
+      bucket: backups
+  parameters:
+    region: us-east-1
+    endpointURL: http://seaweedfs.seaweedfs.svc.cluster.local
+    forcePathStyle: true
+    implementation: other
+  authentication:
+    mode: AccessKey
+    credentialsSecretRef:
+      name: s3-credentials
+---
+# curl with AWS signatures, to list the bucket from the script steps.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: s3cli
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: s3cli
+      image: curlimages/curl:8.11.1
+      command: ["sleep", "36000"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi

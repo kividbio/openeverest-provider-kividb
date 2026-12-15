@@ -1,0 +1,14 @@
+# A Restore into the running Instance kv: kividb-operator 0.7.1 can only seed
+# a new cluster, so the provider must fail it with a clear message.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Restore
+metadata:
+  name: kv-in-place
+spec:
+  instanceRef:
+    name: kv
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: kv-b1

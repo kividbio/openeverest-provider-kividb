@@ -139,6 +139,67 @@ spec:
 Whether the underlying PersistentVolumes go too is the StorageClass's
 `reclaimPolicy`.
 
+## Backups and restore
+
+Backups use OpenEverest's backup API (`backup.openeverest.io`) on top of
+kividb-operator's snapshots: each backup is a tar.gz archive of a master's
+data directory in an S3-compatible bucket. The chart ships the BackupClass
+`kividb-snapshot`; storage is a `BackupStorage` of the class `s3`
+(`examples/backup-storage.yaml`).
+
+Turn backups on in the Instance and name the storage
+(`examples/instance-with-backups.yaml`):
+
+```yaml
+spec:
+  backup:
+    enabled: true
+    classRef:
+      name: kividb-snapshot
+    storages:
+      - storageRef:
+          name: s3
+        schedules:            # optional
+          - name: nightly
+            enabled: true
+            cron: "0 3 * * *"
+            retention:
+              type: count
+              count: 7
+```
+
+The provider writes the destination into a `KividbSnapshotConfig`
+(`<name>-snapshots`, under the path OpenEverest gives the Instance in the
+bucket) and the operator keeps a backup CronJob, `<name>-backup`.
+
+| Action | How | What happens |
+|---|---|---|
+| On-demand backup | a `Backup` naming the Instance, `kividb-snapshot` and the storage | a Job made from the operator's CronJob, named after the Backup, archives the master (each shard's master, with a `manifest.json`, for a sharded Instance); the operator records it as a `KividbSnapshot` of the same name, and the Backup reports `Succeeded` with the size and the object key. The Backup's name is at most 63 characters (it names the Job) |
+| Scheduled backups | one enabled schedule in `spec.backup.storages[0].schedules` | the CronJob runs on that cron; each run appears as a `Backup` named after the run, with `spec.scheduleName` set |
+| Restore | a new Instance with `spec.dataSource` naming the Backup and the same storage in `spec.backup` (`examples/instance-from-backup.yaml`) | the provider creates the KividbCluster with `bootstrapFromSnapshot`; the operator seeds the volumes from the archive before the pods start. OpenEverest tracks it as the Restore `<name>-datasource`; the Instance reports `Restoring` until it is done |
+| Delete a backup | delete the `Backup` | with `deletionPolicy: Delete` (the default) the provider deletes the archive (a sharded run's whole folder) from the bucket; with `Retain` it stays |
+
+Limits, all from kividb-operator 0.7.1, refused with a message saying so:
+
+- **Restore only into a new, replicated Instance.** A `Restore` into a
+  running Instance fails ("kividb-operator 0.7.1 cannot restore into a
+  running instance; create a new Instance with spec.dataSource naming the
+  Backup"). A sharded Instance with `spec.dataSource` is refused at
+  admission. Sharded backups are taken and kept but cannot be restored by
+  this operator version.
+- No point-in-time recovery; one storage and one enabled schedule per
+  Instance; retention by `count` only (`type: time` is refused).
+- **Retention counts every archive of the Instance in the bucket, on-demand
+  ones included.** With `count: 7`, the eighth archive, scheduled or not,
+  makes the operator delete the oldest, even if a `Backup` still names it.
+  Without a schedule nothing is pruned.
+- Backups wait for the cluster to run with a ready master.
+- S3 over TLS: `spec.tls.insecureSkipVerify` is honoured; a custom CA is not
+  (the operator's backup agent has no CA setting).
+- Without a schedule the CronJob carries a schedule that never fires
+  (`0 0 31 2 *`); Kubernetes logs an `InvalidSchedule` warning event for it,
+  which is harmless.
+
 ## What works
 
 | Capability | State |
@@ -154,14 +215,15 @@ Whether the underlying PersistentVolumes go too is the StorageClass's
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
 | Status | maps the operator's phase, `Ready` condition, pod roles, `cluster_state` and slot moves to availability and convergence; pods are counted into `status.components` |
-| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`; the published schemas refuse unknown parameters and values |
+| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules; the published schemas refuse unknown parameters and values |
+| Backups | tested: on-demand and scheduled backups to S3 (replicated and sharded), a new replicated Instance seeded from a Backup, Backup deletion removing the archive: see "Backups and restore" |
 | kividb-operator | installed by the chart by default, or an existing one used (`operator.enabled=false`) |
 
 ## Not yet implemented
 
-- Backups, restores, PITR: kividb-operator has `KividbSnapshotConfig` and an
-  agent that writes tar.gz archives to S3, but no restore-into-new-cluster flow
-  that maps onto OpenEverest's `BackupClass` / `Restore` model. Needs a design.
+- Point-in-time recovery, restore into a running Instance, restore into a
+  sharded Instance: kividb-operator 0.7.1 cannot do them (see "Backups and
+  restore").
 - Monitoring: the operator offers `monitoring.enabled` (redis_exporter) and a
   `ServiceMonitor`; the provider declares no monitoring support
   (`definition/monitoring.yaml` is untouched).

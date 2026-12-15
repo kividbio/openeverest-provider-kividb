@@ -1,0 +1,49 @@
+# A replicated Instance that backs up to the BackupStorage s3
+# (examples/backup-storage.yaml) every night at 03:00, keeping the last 7
+# backups. Leave out `schedules` for on-demand backups only.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kv
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  backup:
+    enabled: true
+    classRef:
+      name: kividb-snapshot
+    storages:
+      - storageRef:
+          name: s3
+        schedules:
+          - name: nightly
+            enabled: true
+            cron: "0 3 * * *"
+            retention:
+              type: count
+              count: 7
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      storage:
+        size: 1Gi
+---
+# An on-demand backup of kv. `deletionPolicy: Retain` keeps the archive in
+# the bucket when this Backup is deleted; the default, Delete, removes it.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: kv-before-migration
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: kv
+  classRef:
+    name: kividb-snapshot
+  storageRef:
+    name: s3

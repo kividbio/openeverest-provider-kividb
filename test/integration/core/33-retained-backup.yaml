@@ -1,0 +1,15 @@
+# A backup whose data stays in the bucket when the Backup is deleted.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: kv-b2
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: kv
+  classRef:
+    name: kividb-snapshot
+  storageRef:
+    name: s3
+  deletionPolicy: Retain

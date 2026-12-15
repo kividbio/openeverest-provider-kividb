@@ -1,0 +1,35 @@
+# Where backups go: an S3-compatible bucket and its access key, the
+# OpenEverest way (BackupStorageClass s3). Any S3-compatible store works:
+# AWS S3, MinIO, SeaweedFS, Ceph RGW. For AWS leave endpointURL out and set
+# forcePathStyle false.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: <access key>
+  AWS_SECRET_ACCESS_KEY: <secret key>
+---
+apiVersion: backup.openeverest.io/v1alpha1
+kind: BackupStorage
+metadata:
+  name: s3
+spec:
+  backupStorageClassRef:
+    name: s3
+  location:
+    objectStore:
+      bucket: backups
+      # prefix: kividb        # optional folder inside the bucket
+  parameters:
+    region: us-east-1
+    endpointURL: https://s3.example.internal
+    forcePathStyle: true
+    implementation: other
+  # tls:
+  #   insecureSkipVerify: true  # self-signed endpoint (a custom CA is not supported)
+  authentication:
+    mode: AccessKey
+    credentialsSecretRef:
+      name: s3-credentials

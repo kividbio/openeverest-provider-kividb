@@ -1,7 +1,10 @@
 ---
 # Lifecycle of a replicated Instance against the real kividb-operator:
 # create and readiness, the connection Secret, SET/GET through the Service
-# with the password, replica scale, version change with data kept, delete
+# with the password; backups: an on-demand Backup to SeaweedFS S3, a new
+# Instance seeded from it, an in-place Restore refused, Backup deletion with
+# deletionPolicy Delete and Retain, a scheduled run mirrored as a Backup;
+# replica scale, version change with data kept, delete
 # with the volumes kept (and the data picked up by an Instance of the same
 # name), delete with the volumes removed.
 apiVersion: chainsaw.kyverno.io/v1alpha1
@@ -13,7 +16,7 @@ spec:
 
   catch:
     - script:
-        content: kubectl -n $NAMESPACE get instance,kividbcluster,kividbaclconfig,pods,pvc,secret -o wide
+        content: kubectl -n $NAMESPACE get instance,kividbcluster,kividbaclconfig,pods,pvc,secret,kividbsnapshotconfig,kividbsnapshot,cronjob,job,backups.backup.openeverest.io,restores.backup.openeverest.io -o wide
     - script:
         content: kubectl -n $NAMESPACE get instance -o yaml
     - script:
@@ -82,6 +85,110 @@ spec:
               expect_eq "$(kc exec cli -- redis-cli -u "$U" --no-auth-warning GET greeting)" hello-openeverest "GET through the uri"
               expect_match "$(rcli kv ROLE | head -1)" '^master$' "the host is the master"
               wait_until 60 "the replica serves the key" replica_has kv greeting hello-openeverest
+
+    - name: backups-enabled
+      try:
+        - apply:
+            file: ../backup-storage.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              kc patch instance kv --type merge -p '{"spec":{"backup":{"enabled":true,"classRef":{"name":"kividb-snapshot"},"storages":[{"storageRef":{"name":"s3"}}]}}}'
+              wait_ready kv
+              wait_until 120 "KividbSnapshotConfig kv-snapshots" cluster_field_is kv .spec.snapshotConfigRef.name kv-snapshots
+              wait_until 120 "the operator's backup CronJob" kc get cronjob kv-backup
+              expect_eq "$(kc get kividbsnapshotconfig kv-snapshots -o jsonpath='{.spec.s3.bucket} {.spec.s3.endpoint} {.spec.retention}')" \
+                "backups http://seaweedfs.seaweedfs.svc.cluster.local 1000" "snapshot config: bucket, endpoint, keep all"
+              kc wait --for=condition=Ready pod/s3cli --timeout=300s
+
+    - name: on-demand-backup
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              expect_eq "$(rcli kv SET in-backup yes)" OK "SET before the backup"
+        - apply:
+            file: 30-backup.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              wait_backup kv-b1
+              expect_eq "$(backup_field kv-b1 .status.operatorBackupRef.kind)/$(backup_field kv-b1 .status.operatorBackupRef.name)" KividbSnapshot/kv-b1 "operatorBackupRef"
+              expect_eq "$(kc get kividbsnapshot kv-b1 -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}')" Backup/kv-b1 "the KividbSnapshot's controller"
+              KEY=$(kc get kividbsnapshot kv-b1 -o jsonpath='{.status.objectKey}')
+              log "object: $KEY, size $(backup_field kv-b1 .status.size), message: $(backup_field kv-b1 .status.message)"
+              expect_eq "$(s3_keys "$KEY")" "$KEY" "the object is in the bucket"
+              expect_eq "$(rcli kv SET after-backup yes)" OK "SET after the backup"
+
+    - name: restore-into-new-instance
+      try:
+        - apply:
+            file: 31-restore-new-instance.yaml
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              wait_ready kv-restored
+              wait_until 120 "the seeding Restore Succeeded" restore_state_is kv-restored-datasource Succeeded
+              expect_eq "$(kc get kividbcluster kv-restored -o jsonpath='{.spec.bootstrapFromSnapshot.snapshotRef.name}')" kv-b1 "bootstrapFromSnapshot"
+              expect_eq "$(rcli kv-restored GET greeting)" hello-openeverest "key from before the backup"
+              expect_eq "$(rcli kv-restored GET in-backup)" yes "key written just before the backup"
+              expect_eq "$(rcli kv-restored EXISTS after-backup)" 0 "key written after the backup is absent"
+              expect_eq "$(rcli kv GET after-backup)" yes "the source keeps its data"
+              kc patch instance kv-restored --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
+              wait_ready kv-restored
+              delete_instance kv-restored
+
+    - name: restore-in-place-refused
+      try:
+        - apply:
+            file: 32-restore-in-place.yaml
+        - script:
+            timeout: 3m
+            content: |
+              . ../lib.sh
+              wait_until 120 "the in-place Restore Failed" restore_state_is kv-in-place Failed
+              expect_match "$(restore_field kv-in-place .status.message)" "cannot restore into a running instance" "in-place refusal message"
+              expect_eq "$(rcli kv GET after-backup)" yes "kv untouched"
+              kc delete restores.backup.openeverest.io kv-in-place --wait=true --timeout=120s
+
+    - name: delete-backup-removes-data
+      try:
+        - apply:
+            file: 33-retained-backup.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              wait_backup kv-b2
+              K1=$(kc get kividbsnapshot kv-b1 -o jsonpath='{.status.objectKey}')
+              K2=$(kc get kividbsnapshot kv-b2 -o jsonpath='{.status.objectKey}')
+              expect_eq "$(s3_keys "$K2")" "$K2" "the retained backup's object is in the bucket"
+              kc delete backups.backup.openeverest.io kv-b1 --wait=true --timeout=180s
+              wait_until 60 "KividbSnapshot kv-b1 gone" absent kividbsnapshot kv-b1
+              expect_eq "$(s3_keys "$K1")" "" "deletionPolicy Delete: the object is gone"
+              kc delete backups.backup.openeverest.io kv-b2 --wait=true --timeout=180s
+              wait_until 60 "KividbSnapshot kv-b2 gone" absent kividbsnapshot kv-b2
+              expect_eq "$(s3_keys "$K2")" "$K2" "deletionPolicy Retain: the object stays"
+
+    - name: scheduled-backup
+      try:
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              kc patch instance kv --type merge -p '{"spec":{"backup":{"storages":[{"storageRef":{"name":"s3"},"schedules":[{"name":"every-minute","enabled":true,"cron":"* * * * *","retention":{"type":"count","count":3}}]}]}}}'
+              wait_ready kv
+              wait_until 60 "the CronJob takes the schedule" field_is cronjob kv-backup .spec.schedule "* * * * *"
+              expect_eq "$(kc get kividbsnapshotconfig kv-snapshots -o jsonpath='{.spec.retention}')" 3 "retention count"
+              mirrored() { kc get backups.backup.openeverest.io -o jsonpath='{range .items[?(@.spec.scheduleName=="every-minute")]}{.metadata.name} {.status.state}{"\n"}{end}' | grep -q ' Succeeded$'; }
+              wait_until 300 "a scheduled run mirrored as a Succeeded Backup" mirrored
+              kc get backups.backup.openeverest.io -o custom-columns=NAME:.metadata.name,SCHEDULE:.spec.scheduleName,STATE:.status.state
+              kc patch instance kv --type json -p '[{"op":"replace","path":"/spec/backup/storages/0/schedules","value":[]}]'
+              wait_ready kv
+              wait_until 60 "the CronJob no longer fires" field_is cronjob kv-backup .spec.schedule "0 0 31 2 *"
 
     - name: scale-replicas
       try:

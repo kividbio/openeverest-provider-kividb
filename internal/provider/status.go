@@ -8,6 +8,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	kividbv1alpha1 "github.com/kividbio/kividb-operator/api/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
 	"github.com/kividbio/openeverest-provider-kividb/internal/common"
@@ -34,7 +35,15 @@ const (
 func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 	cluster := &kividbv1alpha1.KividbCluster{}
 	err := c.Get(cluster, c.Name())
+	// An Instance seeded from a Backup is restoring until the runtime's
+	// seeding Restore is done.
+	ds := c.GetDataSourceStatus()
+	seeding := ds != nil && !ds.Done
 	if apierrors.IsNotFound(err) {
+		if seeding {
+			return controller.Restoring(dataSourceMessage(ds)).
+				WithDesiredReplicas(common.ComponentEngine, enginePods(c.Instance())), nil
+		}
 		return controller.Progressing("Waiting for the KividbCluster to be created").
 			WithDesiredReplicas(common.ComponentEngine, enginePods(c.Instance())), nil
 	}
@@ -44,6 +53,13 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 
 	status := observe(cluster, enginePods(c.Instance())).
 		WithDesiredReplicas(common.ComponentEngine, enginePods(c.Instance()))
+	if seeding {
+		status = status.WithOperation(corev1alpha1.ConditionRestoring, corev1alpha1.ConditionRestoring, dataSourceMessage(ds))
+		if status.Message == "" {
+			status.Message = dataSourceMessage(ds)
+		}
+		status.Converged = false
+	}
 
 	// Report the connection details as soon as clients can connect, not only
 	// once the cluster has converged.
@@ -115,6 +131,14 @@ func podCounts(cluster *kividbv1alpha1.KividbCluster) (masterReady bool, readyPo
 		}
 	}
 	return masterReady, readyPods
+}
+
+// dataSourceMessage says what the seeding from a Backup waits for.
+func dataSourceMessage(ds *controller.DataSourceStatus) string {
+	if ds.Message != "" {
+		return ds.Message
+	}
+	return "Restoring the backup the Instance is created from"
 }
 
 func phaseOrUnknown(cluster *kividbv1alpha1.KividbCluster) string {

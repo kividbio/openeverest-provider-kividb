@@ -147,6 +147,11 @@ cluster_field_is() {
   [ "$(kc get kividbcluster "$1" -o jsonpath="{$2}")" = "$3" ]
 }
 
+# field_is <kind> <name> <jsonpath field> <value>: a field of any object.
+field_is() {
+  [ "$(kc get "$1" "$2" -o jsonpath="{$3}")" = "$4" ]
+}
+
 # cluster_image_is <instance> <image>
 cluster_image_is() {
   cluster_field_is "$1" .spec.image "$2"
@@ -174,6 +179,59 @@ delete_instance() {
   kc delete instance "$name" --wait=true --timeout=600s
   wait_until 300 "KividbCluster $name gone" absent kividbcluster "$name"
   wait_until 300 "pods of $name gone" no_member_pods "$name"
+}
+
+# backup_field <Backup> <jsonpath>: a field of an OpenEverest Backup.
+backup_field() {
+  kc get backups.backup.openeverest.io "$1" -o jsonpath="{$2}"
+}
+
+# restore_field <Restore> <jsonpath>: a field of an OpenEverest Restore.
+restore_field() {
+  kc get restores.backup.openeverest.io "$1" -o jsonpath="{$2}"
+}
+
+# backup_state_is <Backup> <state>
+backup_state_is() {
+  [ "$(backup_field "$1" .status.state)" = "$2" ]
+}
+
+# restore_state_is <Restore> <state>
+restore_state_is() {
+  [ "$(restore_field "$1" .status.state)" = "$2" ]
+}
+
+# wait_backup <Backup> [seconds]: waits for Succeeded; fails at once on
+# Failed or Error.
+wait_backup() {
+  local name=$1 timeout=${2:-600} start state
+  start=$(date +%s)
+  while :; do
+    state=$(backup_field "$name" .status.state)
+    case "$state" in
+      Succeeded) log "ok: Backup $name Succeeded"; return 0 ;;
+      Failed|Error) kc get backups.backup.openeverest.io "$name" -o yaml; fail "Backup $name $state" ;;
+    esac
+    if [ $(($(date +%s) - start)) -gt "$timeout" ]; then
+      kc get backups.backup.openeverest.io "$name" -o yaml || true
+      kc get kividbsnapshot,job -o wide || true
+      fail "Backup $name not Succeeded after ${timeout}s (state '$state')"
+    fi
+    sleep 5
+  done
+}
+
+# s3_keys <prefix>: the object keys under the prefix in the backups bucket,
+# one per line, listed through the s3cli pod.
+s3_keys() {
+  kc exec s3cli -- curl -sS --fail --aws-sigv4 "aws:amz:us-east-1:s3" -u seaweedfsadmin:seaweedfsadmin \
+    "http://seaweedfs.seaweedfs.svc.cluster.local/backups?list-type=2&prefix=$1" |
+    grep -o '<Key>[^<]*</Key>' | sed -e 's/<Key>//' -e 's#</Key>##'
+}
+
+# s3_count_is <prefix> <n>: exactly n objects under the prefix.
+s3_count_is() {
+  [ "$(s3_keys "$1" | grep -c . || true)" = "$2" ]
 }
 
 # refused <file> <extended regexp>: applying the file must fail with a

@@ -41,6 +41,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 				fmt.Sprintf("a sharded cluster runs at most %d pods (shards x (replicas + 1)); this asks for %d", maxClusterNodes, nodes)))
 		}
 	}
+	errs = append(errs, validateBackup(in.Instance)...)
 	if in.Old != nil {
 		// The operator refuses to add or remove spec.shards on an existing
 		// cluster: a cluster is sharded, or not, for good.

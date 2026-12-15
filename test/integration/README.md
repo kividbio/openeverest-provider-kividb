@@ -8,9 +8,9 @@ Services with the generated password.
 
 | Suite | Covers |
 |---|---|
-| `core` | replicated Instance: create and readiness, the operator resources it maps to, the connection Secret's contents, SET/GET through the master Service with the password (and NOAUTH without it, the URI, the replicas Service), replica scale 1 -> 2, version change 1.2.1 -> 1.2.2 with the data kept, delete with the volumes kept and the data picked up by a new Instance of the same name, delete with `volumesOnDelete: Delete` removing the volumes |
-| `sharded` | sharded Instance (cluster mode): create and readiness, the cluster-mode connection Secret, SET/GET of 20 keys through a cluster client, shard count 2 -> 3 with every key kept, delete with `volumesOnDelete: Delete` removing the volumes of all shards |
-| `admission` | the webhook's and schemas' refusals: over 24 pods, an unknown topology parameter, a bad `volumesOnDelete`, a name over 40 characters, no volume size; on an existing Instance, a topology change, a smaller volume and a bad `volumesOnDelete` |
+| `core` | replicated Instance: create and readiness, the operator resources it maps to, the connection Secret's contents, SET/GET through the master Service with the password (and NOAUTH without it, the URI, the replicas Service), backups to S3 (an on-demand Backup, a new Instance seeded from it with the right keys, an in-place Restore refused, Backup deletion with `deletionPolicy` Delete and Retain checked in the bucket, a scheduled run mirrored as a Backup), replica scale 1 -> 2, version change 1.2.1 -> 1.2.2 with the data kept, delete with the volumes kept and the data picked up by a new Instance of the same name, delete with `volumesOnDelete: Delete` removing the volumes |
+| `sharded` | sharded Instance (cluster mode): create and readiness, the cluster-mode connection Secret, SET/GET of 20 keys through a cluster client, an on-demand Backup of both shards (manifest + one archive per shard) and its deletion emptying the run folder, shard count 2 -> 3 with every key kept, delete with `volumesOnDelete: Delete` removing the volumes of all shards |
+| `admission` | the webhook's and schemas' refusals: over 24 pods, an unknown topology parameter, a bad `volumesOnDelete`, a name over 40 characters, no volume size, a sharded Instance restored from a Backup, a time-window backup retention; on an existing Instance, a topology change, a smaller volume and a bad `volumesOnDelete` |
 
 ## Layout
 
@@ -22,6 +22,7 @@ test/
     .chainsaw.yaml        # shared configuration: timeouts, one suite at a time
     lib.sh                # shell helpers the script steps source
     client.yaml           # redis-cli client pod
+    backup-storage.yaml   # BackupStorage on the in-cluster SeaweedFS, and an S3 listing pod
     provider-ready.yaml   # assert: provider deployed in everest-system
     core/  sharded/  admission/
       chainsaw-test.yaml  # the steps
@@ -39,7 +40,7 @@ Prerequisites: kind, kubectl, helm, docker and chainsaw v0.2.15
 (`go install github.com/kyverno/chainsaw@v0.2.15`). From the repository root:
 
 ```sh
-make e2e-cluster-up                       # kind + OpenEverest 2.0.0-alpha.1
+make e2e-cluster-up                       # kind + OpenEverest 2.0.0-alpha.1 + SeaweedFS S3
 make docker-build e2e-load-image          # provider image into kind
 make deploy-provider-e2e                  # chart in everest-system, operator included
 make test-integration                     # all suites, or test-integration-<suite>

@@ -1,0 +1,33 @@
+# A new replicated Instance seeded from the Backup kv-before-migration
+# (examples/instance-with-backups.yaml). It must name the same
+# BackupStorage. kividb-operator 0.7.1 restores only into a new cluster, and
+# only a replicated one: there is no in-place restore and no restore into a
+# sharded Instance.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kv-copy
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: kv-before-migration
+  backup:
+    enabled: true
+    classRef:
+      name: kividb-snapshot
+    storages:
+      - storageRef:
+          name: s3
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      storage:
+        size: 1Gi

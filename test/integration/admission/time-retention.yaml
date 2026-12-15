@@ -1,0 +1,30 @@
+# kividb-operator keeps a number of backups, not a time window.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: time-retention
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  backup:
+    enabled: true
+    classRef:
+      name: kividb-snapshot
+    storages:
+      - storageRef:
+          name: s3
+        schedules:
+          - name: daily
+            enabled: true
+            cron: "0 3 * * *"
+            retention:
+              type: time
+              duration: 30d
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
 	"github.com/kividbio/openeverest-provider-kividb/definition"
+	"github.com/kividbio/openeverest-provider-kividb/definition/backupclasses"
 	"github.com/kividbio/openeverest-provider-kividb/internal/common"
 )
 
@@ -22,11 +24,13 @@ type Provider struct {
 
 // New creates a new Provider instance.
 func New() *Provider {
-	return &Provider{
+	p := &Provider{
 		BaseProvider: controller.BaseProvider{
 			ProviderName: common.ProviderName,
 			SchemeFuncs: []func(*runtime.Scheme) error{
 				kividbv1alpha1.AddToScheme,
+				// Backups run as Jobs made from the operator's CronJob.
+				batchv1.AddToScheme,
 			},
 			WatchConfigs: []controller.WatchConfig{
 				// Status() reads the KividbCluster, so its changes must
@@ -35,6 +39,10 @@ func New() *Provider {
 			},
 		},
 	}
+	// The provider claims and executes the BackupClass it ships
+	// (definition/backupclasses).
+	p.SetShippedBackupClasses(backupclasses.Shipped())
+	return p
 }
 
 // Sync creates or updates the KividbCluster (and the Secret and
@@ -50,8 +58,28 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 
+	// An Instance created from a Backup (spec.dataSource): the runtime makes
+	// the seeding Restore once the source is usable, and the cluster is
+	// created only then, with the snapshot to restore.
+	ds, err := c.ReconcileDataSource()
+	if err != nil {
+		return err
+	}
+	bootstrap, create, err := bootstrapSource(c, ds)
+	if err != nil {
+		return err
+	}
+	if !create {
+		l.Info("Waiting for the backup to restore before creating the cluster", "reason", ds.Reason)
+		return nil
+	}
+
 	spec, err := buildClusterSpec(c)
 	if err != nil {
+		return err
+	}
+	spec.BootstrapFromSnapshot = bootstrap
+	if spec.SnapshotConfigRef, err = reconcileSnapshotConfig(c); err != nil {
 		return err
 	}
 	return c.Apply(&kividbv1alpha1.KividbCluster{

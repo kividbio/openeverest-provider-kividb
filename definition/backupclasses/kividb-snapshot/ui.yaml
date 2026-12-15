@@ -1,0 +1,12 @@
+# UI rendering hints for the kividb-snapshot BackupClass, inlined verbatim
+# under spec.uiSchema. The class takes no backup or restore parameters, so
+# the forms are empty.
+
+backup:
+  label: "Backup Configuration"
+  componentsOrder: []
+  components: {}
+restore:
+  label: "Restore Configuration"
+  componentsOrder: []
+  components: {}

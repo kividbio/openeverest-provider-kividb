@@ -1,0 +1,55 @@
+# KiviDB snapshot BackupClass: backups taken by kividb-operator's agent
+# (BGSAVE, then a tar.gz of dump.kdb and appendonly.aof streamed to an
+# S3-compatible bucket), restored by the operator's bootstrapFromSnapshot.
+# This file is the source of truth for the generated BackupClass manifest.
+#
+# provider-sdk generate makes the class ProviderManaged and names this
+# provider in providerManaged.providerRef: the provider claims and executes it.
+#
+# Fields:
+#   displayName/description: human-readable metadata.
+#   backupStorageClasses: the s3 BackupStorageClass with the AccessKey mode.
+#     The operator's S3 client takes an endpoint, a region, path-style
+#     addressing and an access key pair; it can skip certificate verification
+#     (insecureSkipTLSVerify) but cannot verify against a custom CA.
+#   providerManaged.limits: a KividbCluster references one
+#     KividbSnapshotConfig, which has one destination and one cron schedule,
+#     so an Instance can register one storage with at most one schedule.
+#   providerManaged.supportsPITR: false. The operator keeps whole snapshots
+#     only, no write log to roll forward.
+#   parametersSchema / restoreParametersSchema: Go types in types.go. Both are
+#     empty: the operator takes no per-backup or per-restore options.
+#
+# Co-located files:
+#   ui.yaml  - UI rendering hints, inlined verbatim under spec.uiSchema.
+#   types.go - Go types referenced above; OpenAPI-extracted by provider-sdk generate.
+
+displayName: "KiviDB snapshots"
+description: |
+  Snapshots of a KiviDB instance taken by kividb-operator's agent: the
+  engine's dump.kdb and append-only file, packed as a tar.gz and uploaded to
+  an S3-compatible bucket. A sharded instance's backup is one run across
+  every shard. A backup restores into a new replicated Instance
+  (spec.dataSource); kividb-operator 0.7.1 restores neither into a running
+  instance nor into a sharded one.
+supportsImport: false
+backupStorageClasses:
+  - name: s3
+    authModes:
+      - AccessKey
+    tls:
+      customCA: None
+      insecureSkipVerify: Supported
+
+providerManaged:
+  supportsPITR: false
+  limits:
+    maxStorages: 1
+    maxSchedulesPerStorage: 1
+    maxPITREnabledStorages: 0
+
+parametersSchema:
+  openAPIV3Schema: KividbSnapshotBackupParameters
+
+restoreParametersSchema:
+  openAPIV3Schema: KividbSnapshotRestoreParameters

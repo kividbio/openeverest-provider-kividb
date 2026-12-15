@@ -1,0 +1,28 @@
+# kividb-operator 0.7.1 cannot restore a backup into a sharded cluster.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: shard-restore
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: sharded
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: some-backup
+  backup:
+    enabled: true
+    classRef:
+      name: kividb-snapshot
+    storages:
+      - storageRef:
+          name: s3
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

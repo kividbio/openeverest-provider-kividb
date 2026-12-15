@@ -38,6 +38,69 @@
     - create
     - patch
 - apiGroups:
+    - backup.openeverest.io
+  resources:
+    - backupclasses
+    - backupstorageclasses
+    - backupstorages
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
+    - backup.openeverest.io
+  resources:
+    - backupclasses/status
+  verbs:
+    - patch
+- apiGroups:
+    - backup.openeverest.io
+  resources:
+    - backups
+    - restores
+  verbs:
+    - create
+    - delete
+    - get
+    - list
+    - patch
+    - update
+    - watch
+- apiGroups:
+    - backup.openeverest.io
+  resources:
+    - backups/finalizers
+    - restores/finalizers
+  verbs:
+    - update
+- apiGroups:
+    - backup.openeverest.io
+  resources:
+    - backups/status
+    - restores/status
+  verbs:
+    - get
+    - patch
+    - update
+- apiGroups:
+    - batch
+  resources:
+    - cronjobs
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
+    - batch
+  resources:
+    - jobs
+  verbs:
+    - create
+    - delete
+    - get
+    - list
+    - watch
+- apiGroups:
     - coordination.k8s.io
   resources:
     - leases
@@ -86,6 +149,7 @@
   resources:
     - kividbaclconfigs
     - kividbclusters
+    - kividbsnapshotconfigs
   verbs:
     - create
     - delete
@@ -106,3 +170,14 @@
     - kividbclusters/status
   verbs:
     - get
+- apiGroups:
+    - kividb.io
+  resources:
+    - kividbsnapshots
+  verbs:
+    - delete
+    - get
+    - list
+    - patch
+    - update
+    - watch

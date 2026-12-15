@@ -84,11 +84,38 @@ against the real operator on kind (`test/integration`: `core`, `sharded`,
 installs OpenEverest from its released chart instead of building the
 controller from source.
 
+### Backups and restore (2026-12-15)
+
+Built on the SDK's backup model: the chart ships one BackupClass,
+`kividb-snapshot` (S3 only, no PITR, one storage, one schedule), and the
+provider implements `BackupProvider`, `BackupWatcher` and `BackupMirror`.
+
+- **Destination:** `spec.backup.storages[0]` becomes a
+  `KividbSnapshotConfig` `<instance>-snapshots` (bucket, endpoint, region,
+  path style, credentials Secret, the path prefix OpenEverest resolves for
+  the Instance), referenced by the KividbCluster. Source: the master.
+- **On-demand backup:** a Job made from the operator's CronJob
+  `<instance>-backup`, as `kubectl create job --from=cronjob/...` does, named
+  after the Backup and owned by it. The operator records any such Job as a
+  KividbSnapshot; the provider adopts it (controller reference to the
+  Backup) so its changes reach the Backup. Building the Job from the
+  operator's own template keeps the agent image, token and arguments the
+  operator's.
+- **No schedule:** the CronJob still exists (it is the Job template) with a
+  schedule that never fires, `0 0 31 2 *`, and retention 1000; the
+  operator's schema has no suspend field and treats retention 0 as unset.
+- **Scheduled runs** are mirrored into Backups named after the run.
+- **Restore:** only through `spec.dataSource` on a new replicated Instance,
+  mapped to `bootstrapFromSnapshot`; the operator 0.7.1 has no in-place
+  restore and refuses a sharded bootstrap, so those are refused with a
+  message instead of half-working.
+- **Deleting a Backup** with `deletionPolicy: Delete` deletes the archive
+  from the bucket with the provider's own S3 client (the operator only
+  prunes by count); a sharded run's whole folder goes.
+
 ## Still open
 
-- **Features not built:** backups and restore (needs a design that maps
-  kividb-operator's snapshots onto `BackupClass` / `Backup` / `Restore`),
-  monitoring (`definition/monitoring.yaml`, the operator's exporter and
+- **Features not built:** monitoring (`definition/monitoring.yaml`, the operator's exporter and
   ServiceMonitor), the TLS and Lua/full image variants, external exposure
   (the operator creates ClusterIP Services only), volume resize (the
   operator applies a larger size only by hand).
@@ -101,6 +128,12 @@ controller from source.
   the dependency, the generated files and the chart templates (the SDK's
   main branch adds contract-version stamping and compatibility checks) need
   updating, and the suites re-running.
+- **Backup retention vs on-demand backups:** the operator's retention count
+  covers every archive of the cluster folder, so a schedule with `count: N`
+  also prunes the archives of on-demand Backups, which then still show
+  `Succeeded`. Options: document it (done), give on-demand Backups their own
+  folder (needs an operator change: the path prefix is per config), or ask
+  for an operator change that prunes scheduled runs only.
 - **Operator version range:** each provider release is tested with one
   kividb-operator version (0.7.1 now); which range an existing operator may
   have with `operator.enabled=false` is not decided.

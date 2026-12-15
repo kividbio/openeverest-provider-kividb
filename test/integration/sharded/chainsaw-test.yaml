@@ -1,7 +1,8 @@
 ---
 # Lifecycle of a sharded Instance (KiviDB cluster mode) against the real
 # kividb-operator: create and readiness, the cluster-mode connection Secret,
-# SET/GET through a cluster client, shard count change with every key kept,
+# SET/GET through a cluster client, an on-demand Backup of every shard and
+# its deletion, shard count change with every key kept,
 # delete with volumesOnDelete: Delete removing the volumes of every shard.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
@@ -12,7 +13,7 @@ spec:
 
   catch:
     - script:
-        content: kubectl -n $NAMESPACE get instance,kividbcluster,pods,pvc -o wide
+        content: kubectl -n $NAMESPACE get instance,kividbcluster,pods,pvc,kividbsnapshot,job,backups.backup.openeverest.io -o wide
     - script:
         content: kubectl -n $NAMESPACE get instance -o yaml
     - script:
@@ -64,6 +65,34 @@ spec:
               for i in 1 7 13 20; do
                 expect_eq "$(rcli kvs -c GET "key-$i")" "value-$i" "GET key-$i (slot $(rcli kvs CLUSTER KEYSLOT "key-$i"))"
               done
+
+    - name: sharded-backup
+      try:
+        - apply:
+            file: ../backup-storage.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              kc patch instance kvs --type merge -p '{"spec":{"backup":{"enabled":true,"classRef":{"name":"kividb-snapshot"},"storages":[{"storageRef":{"name":"s3"}}]}}}'
+              wait_ready kvs 600
+              wait_until 120 "the operator's backup CronJob" kc get cronjob kvs-backup
+              kc wait --for=condition=Ready pod/s3cli --timeout=300s
+        - apply:
+            file: 30-backup.yaml
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              wait_backup kvs-b1
+              KEY=$(kc get kividbsnapshot kvs-b1 -o jsonpath='{.status.objectKey}')
+              expect_match "$KEY" '/manifest.json$' "the run's manifest"
+              expect_eq "$(kc get kividbsnapshot kvs-b1 -o jsonpath='{.status.shards[*].index}')" "0 1" "one archive per shard"
+              DIR=${KEY%manifest.json}
+              log "objects: $(s3_keys "$DIR" | tr '\n' ' ')"
+              wait_until 10 "manifest + 2 shard archives" s3_count_is "$DIR" 3
+              kc delete backups.backup.openeverest.io kvs-b1 --wait=true --timeout=180s
+              expect_eq "$(s3_keys "$DIR")" "" "Backup deleted: the run's objects are gone"
 
     - name: shard-count-change
       try:

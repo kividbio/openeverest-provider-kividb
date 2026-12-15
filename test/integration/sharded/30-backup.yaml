@@ -1,0 +1,15 @@
+# An on-demand backup of the sharded Instance kvs: one archive per shard
+# master and a manifest, in one run folder.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: kvs-b1
+spec:
+  origin:
+    type: Instance
+    instanceRef:
+      name: kvs
+  classRef:
+    name: kividb-snapshot
+  storageRef:
+    name: s3
