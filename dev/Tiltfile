@@ -188,6 +188,8 @@ helm_resource(
     namespace=provider_namespace,
     flags=[
         '--create-namespace',
+        # The chart depends on kividb-operator-chart (operator.enabled).
+        '--dependency-update',
         '--set', 'image.pullPolicy=IfNotPresent',
         '--set', 'securityContext.readOnlyRootFilesystem=false',
     ],

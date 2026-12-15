@@ -31,6 +31,6 @@ Thumbs.db
 # Docker
 .docker/
 
-# Helm chart dependencies (downloaded by `helm dep up`)
+# Helm chart dependencies (downloaded by `helm dependency build`; Chart.lock
+# is committed so the build is reproducible)
 charts/provider-kividb/charts/
-charts/provider-kividb/Chart.lock

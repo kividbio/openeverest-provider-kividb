@@ -9,7 +9,8 @@ apiVersion: v2
 name: openeverest-provider-kividb-chart
 description: |
   KiviDB provider for OpenEverest: runs KiviDB, a Redis-compatible database,
-  as OpenEverest Instances through kividb-operator.
+  as OpenEverest Instances through kividb-operator, which it installs by
+  default (operator.enabled).
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
@@ -31,3 +32,15 @@ maintainers:
 annotations:
   artifacthub.io/license: Apache-2.0
   artifacthub.io/category: database
+dependencies:
+  # kividb-operator, which runs the KividbClusters the provider creates. On
+  # by default; operator.enabled=false uses an operator already in the
+  # cluster (with it on, the install refuses to add a second one: see
+  # templates/operator-check.yaml). Helm installs the operator's CRDs from its
+  # crds/ directory on the first install only and never upgrades them: see
+  # the README, "kividb-operator".
+  - name: kividb-operator-chart
+    alias: operator
+    version: "0.7.1"
+    repository: oci://ghcr.io/kividbio
+    condition: operator.enabled

@@ -1,0 +1,45 @@
+{{- /*
+Install-time checks on kividb-operator. They read the cluster with lookup, so
+they run on helm install and helm upgrade; helm template, helm lint and a
+client-side --dry-run cannot read the cluster and skip them.
+
+operator.enabled=true (the default) installs kividb-operator as a subchart.
+Two operators would reconcile the same KividbClusters against each other, so
+the install fails when one that this release did not install is already there:
+its ClusterRole kividb-operator-manager-role (a fixed name in both the
+operator's chart and its kustomize manifests) belongs to another release or to
+none, or a Deployment labelled app.kubernetes.io/name=kividb-operator runs
+outside this release.
+
+operator.enabled=false expects that operator: the install fails when the
+KividbCluster CRD is missing.
+*/ -}}
+{{- $online := lookup "v1" "Namespace" "" "kube-system" }}
+{{- if $online }}
+{{- $hint := "Install with --set operator.enabled=false to use the kividb-operator already in the cluster (see the README, \"kividb-operator\")." }}
+{{- if .Values.operator.enabled }}
+{{- $role := lookup "rbac.authorization.k8s.io/v1" "ClusterRole" "" "kividb-operator-manager-role" }}
+{{- if $role }}
+{{- $ann := $role.metadata.annotations | default dict }}
+{{- $rel := index $ann "meta.helm.sh/release-name" | default "" }}
+{{- $relNs := index $ann "meta.helm.sh/release-namespace" | default "" }}
+{{- if not (and (eq $rel .Release.Name) (eq $relNs .Release.Namespace)) }}
+{{- $owner := "no Helm release (installed with kubectl or another tool)" }}
+{{- if $rel }}{{ $owner = printf "Helm release %q in namespace %q" $rel $relNs }}{{ end }}
+{{- fail (printf "kividb-operator is already installed (ClusterRole kividb-operator-manager-role belongs to %s), and operator.enabled=true would install a second one. %s" $owner $hint) }}
+{{- end }}
+{{- end }}
+{{- range (lookup "apps/v1" "Deployment" "" "").items }}
+{{- $labels := .metadata.labels | default dict }}
+{{- if eq (index $labels "app.kubernetes.io/name" | default "") "kividb-operator" }}
+{{- if not (and (eq (index $labels "app.kubernetes.io/instance" | default "") $.Release.Name) (eq .metadata.namespace $.Release.Namespace)) }}
+{{- fail (printf "kividb-operator is already running (Deployment %s/%s), and operator.enabled=true would install a second one. %s" .metadata.namespace .metadata.name $hint) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- else }}
+{{- if not (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "kividbclusters.kividb.io") }}
+{{- fail "operator.enabled=false, but the cluster has no kividbclusters.kividb.io CRD: install kividb-operator 0.7.1 first, or leave operator.enabled=true to install it with this chart." }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,6 @@
+dependencies:
+- name: kividb-operator-chart
+  repository: oci://ghcr.io/kividbio
+  version: 0.7.1
+digest: sha256:68bce209481f90510833ecb947d9cb90b18d37d8a878c0f70ae79ae6f1d4942d
+generated: "2026-12-15T11:47:01.579878852Z"
