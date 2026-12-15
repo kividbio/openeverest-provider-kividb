@@ -15,12 +15,6 @@ package provider
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // The runtime writes the connection details returned by Status() into a Secret.
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
-// A new build stays unready until the installed OpenEverest supports it: the
-// runtime reads the versions OpenEverest supports on the Provider CRD, then
-// records the version it was built for on its Provider's status. Keep
-// resourceNames in sync with common.ProviderName.
-// +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,resourceNames=providers.core.openeverest.io,verbs=get
-// +kubebuilder:rbac:groups=core.openeverest.io,resources=providers/status,resourceNames=kividb,verbs=patch
 
 // =============================================================================
 // PROVIDER-SPECIFIC RBAC — Add markers for your operator's resources.
@@ -31,3 +25,7 @@ package provider
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbclusters/status,verbs=get
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbclusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbaclconfigs,verbs=get;list;watch;create;update;patch;delete
+// Sync calls c.PodLabels for the engine, so the runtime counts the pods that
+// carry those labels into the Instance's status.components: it needs to list
+// and watch pods.
+// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch

@@ -1,0 +1,92 @@
+# Sharded topology: KiviDB's cluster mode (kividb-operator spec.shards). The
+# hash slots are spread over the shards, each a master and N replicas; clients
+# use a Redis Cluster client. A cluster is sharded, or not, for good: the
+# topology cannot change after creation (Validate refuses it, and so does the
+# operator's CRD).
+
+config:
+  parametersSchema: ShardedTopologyParameters
+  components:
+    engine:
+      defaults:
+        replicas: 1
+      supportedFields:
+        properties:
+          storage: {}
+          resources: {}
+          # Replicas of each shard's master (operator spec.replicas).
+          replicas: {minimum: 0}
+
+ui:
+  sections:
+    basicInfo:
+      label: Basic Information
+      description: Provide the basic information for your new database.
+      components:
+        version:
+          uiType: select
+          path: spec.version
+          fieldParams:
+            label: Database Version
+            optionsPath: spec.versions
+            optionsPathConfig:
+              labelPath: name
+              valuePath: name
+            modes:
+              edit:
+                disabled: true
+          validation:
+            required: true
+    resources:
+      label: Resources
+      description: Configure the shards, replicas and resources for your database.
+      components:
+        numberOfShards:
+          uiType: number
+          path: spec.topology.parameters.shards
+          fieldParams:
+            label: Number of shards
+            defaultValue: 3
+            step: 1
+          validation:
+            required: true
+            int: true
+            min: 1
+            max: 24
+        numberOfReplicas:
+          uiType: number
+          path: spec.components.engine.replicas
+          fieldParams:
+            label: Replicas per shard
+            defaultValue: 1
+            step: 1
+          validation:
+            required: true
+            int: true
+            min: 0
+            max: 7
+        resources:
+          uiType: group
+          groupType: line
+          components:
+            cpu:
+              uiType: quantity
+              path: spec.components.engine.resources.limits.cpu
+              fieldParams:
+                label: CPU
+                defaultValue: 1
+            memory:
+              uiType: quantity
+              path: spec.components.engine.resources.limits.memory
+              fieldParams:
+                label: Memory
+                defaultValue: 1Gi
+            disk:
+              uiType: quantity
+              path: spec.components.engine.storage.size
+              fieldParams:
+                label: Disk
+                defaultValue: 10Gi
+  sectionsOrder:
+  - basicInfo
+  - resources

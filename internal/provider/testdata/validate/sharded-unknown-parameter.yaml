@@ -1,0 +1,17 @@
+# A misspelt topology parameter is refused by the published schema.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example-sharded
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shard: 2
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 10Gi

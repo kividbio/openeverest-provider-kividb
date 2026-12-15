@@ -1,9 +1,11 @@
 # Expected outcome of the instance-ready step: once the operator-native CR
-# reports ready, the provider's Status() must surface phase Running on the
-# Instance.
+# reports ready, the provider's Status() must surface it on the Instance. In
+# OpenEverest 2.0.0-alpha.1 the phase is Provisioned once the provider reports
+# the engine available and converged (readiness itself is the Ready
+# condition).
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:
   name: test-instance
 status:
-  phase: Running
+  phase: Provisioned

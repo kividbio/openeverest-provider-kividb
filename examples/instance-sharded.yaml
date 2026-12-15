@@ -1,0 +1,23 @@
+# Sharded Instance: KiviDB's cluster mode, 3 shards of a master and one
+# replica each (6 pods). Clients need a Redis Cluster client; the host in the
+# connection Secret (<name>.<namespace>.svc) is the seed address.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kividb-sharded
+  namespace: default
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      # Can change later: the operator moves the slots.
+      shards: 3
+  components:
+    engine:
+      type: kividb
+      # Replicas of each shard's master.
+      replicas: 1
+      storage:
+        size: 10Gi

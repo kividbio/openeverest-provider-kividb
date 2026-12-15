@@ -20,6 +20,13 @@ const (
 
 	// reasonOperatorError: the kividb-operator is in the Error phase.
 	reasonOperatorError = "OperatorError"
+
+	// reasonClusterNotOK: a sharded cluster whose cluster_state is not ok,
+	// so some hash slots have no master.
+	reasonClusterNotOK = "ClusterStateNotOK"
+
+	// clusterStateOK is cluster_state when every slot is served.
+	clusterStateOK = "ok"
 )
 
 // Status reports what the provider observes about the cluster. The runtime
@@ -57,10 +64,15 @@ func observe(cluster *kividbv1alpha1.KividbCluster, desiredPods int32) controlle
 	var status controller.Status
 
 	masterReady, readyPods := podCounts(cluster)
-	if masterReady {
-		status = status.WithAvailable(controller.Available)
-	} else {
+	switch {
+	case !masterReady:
 		status = status.WithUnavailable(reasonNoMaster, "No ready pod holds the master role")
+	case cluster.Spec.Shards != nil && (cluster.Status.Cluster == nil || cluster.Status.Cluster.State != clusterStateOK):
+		// A sharded cluster serves every key only once every slot has a
+		// master: cluster_state ok.
+		status = status.WithUnavailable(reasonClusterNotOK, "The KiviDB cluster does not serve every hash slot yet")
+	default:
+		status = status.WithAvailable(controller.Available)
 	}
 
 	ready := meta.FindStatusCondition(cluster.Status.Conditions, "Ready")
@@ -82,6 +94,10 @@ func observe(cluster *kividbv1alpha1.KividbCluster, desiredPods int32) controlle
 		status.Message = fmt.Sprintf("The cluster is %s", phaseOrUnknown(cluster))
 	case readyPods < desiredPods:
 		status.Message = fmt.Sprintf("%d of %d pods are ready", readyPods, desiredPods)
+	case cluster.Status.Cluster != nil && cluster.Status.Cluster.Rebalance != nil:
+		// A change of the shard count is not done until its slots have moved.
+		rb := cluster.Status.Cluster.Rebalance
+		status.Message = fmt.Sprintf("Changing the shard count from %d to %d: %s", rb.From, rb.To, rb.Phase)
 	}
 	status.Converged = status.Message == ""
 	return status

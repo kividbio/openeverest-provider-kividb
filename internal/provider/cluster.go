@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
+	"github.com/kividbio/openeverest-provider-kividb/definition/topologies/sharded"
 	"github.com/kividbio/openeverest-provider-kividb/internal/common"
 )
 
@@ -20,30 +22,73 @@ const (
 	// the kividb-operator's own default (spec.replicas).
 	defaultReplicas int32 = 2
 
+	// defaultShardReplicas is the number of replicas of each shard's master
+	// in the sharded topology when the Instance does not say.
+	defaultShardReplicas int32 = 1
+
+	// defaultShards is the number of shards of the sharded topology when its
+	// parameters do not say.
+	defaultShards int32 = 3
+
+	// maxClusterNodes is the kividb-operator's cap on the pods of a sharded
+	// cluster, shards x (replicas + 1) (docs/CONFIGURATION.md, "Sharded
+	// clusters").
+	maxClusterNodes int32 = 24
+
 	// kividbPort is the RESP port. The operator's default is 6380; the
 	// provider sets it explicitly so that the connection details and the
 	// cluster cannot disagree.
 	kividbPort int32 = 6380
 
 	// maxInstanceNameLength bounds the Instance name. The operator derives the
-	// StatefulSet, pod and Service names from it, and a pod label value is at
-	// most 63 characters. NOT VERIFIED against the operator: the bound is
-	// conservative and should be replaced by the operator's real rule.
+	// StatefulSet, pod and Service names from it; for a sharded cluster its
+	// documented limit is 40 characters (docs/CONFIGURATION.md, "Sharded
+	// clusters"), which is applied to both topologies.
 	maxInstanceNameLength = 40
 )
 
-// replicasOf returns the number of replicas besides the master.
+// isSharded reports whether the Instance uses the sharded topology. An
+// Instance without a topology is a replicated one.
+func isSharded(in *corev1alpha1.Instance) bool {
+	return in.GetTopologyType() == common.TopologySharded
+}
+
+// replicasOf returns the number of replicas besides each master.
 func replicasOf(in *corev1alpha1.Instance) int32 {
 	engine, ok := in.Spec.Components[common.ComponentEngine]
 	if !ok || engine.Replicas == nil {
+		if isSharded(in) {
+			return defaultShardReplicas
+		}
 		return defaultReplicas
 	}
 	return *engine.Replicas
 }
 
-// enginePods returns how many engine pods the cluster will have: the master
-// and its replicas (the operator's replicas count is in addition to it).
+// shardsOf returns the number of shards of a sharded Instance, and 0 for a
+// replicated one. Parameters that do not decode count as unset: the runtime
+// checks them against the published schema before Sync.
+func shardsOf(in *corev1alpha1.Instance) int32 {
+	if !isSharded(in) {
+		return 0
+	}
+	var params sharded.ShardedTopologyParameters
+	if raw := in.GetTopologyParameters(); raw != nil && len(raw.Raw) > 0 {
+		_ = json.Unmarshal(raw.Raw, &params)
+	}
+	if params.Shards > 0 {
+		return params.Shards
+	}
+	return defaultShards
+}
+
+// enginePods returns how many engine pods the cluster will have: each master
+// and its replicas (the operator's replicas count is in addition to it), in
+// every shard of a sharded cluster.
 func enginePods(in *corev1alpha1.Instance) int32 {
+	if shards := shardsOf(in); shards > 0 {
+		return shards * (replicasOf(in) + 1)
+	}
 	return replicasOf(in) + 1
 }
 
@@ -63,24 +108,24 @@ func buildClusterSpec(c *controller.Context) (kividbv1alpha1.KividbClusterSpec, 
 	if err != nil {
 		return kividbv1alpha1.KividbClusterSpec{}, err
 	}
-	return clusterSpec(c.Name(), engine, image, c.PodLabels(common.ComponentEngine), replicasOf(in))
+	return clusterSpec(c.Name(), engine, image, c.PodLabels(common.ComponentEngine), replicasOf(in), shardsOf(in))
 }
 
 // clusterSpec builds the KividbClusterSpec from already-resolved inputs. It
-// reads nothing from the cluster.
+// reads nothing from the cluster. shards is 0 for a replicated cluster.
 func clusterSpec(
 	instance string,
 	engine corev1alpha1.ComponentSpec,
 	image string,
 	podLabels map[string]string,
 	replicas int32,
+	shards int32,
 ) (kividbv1alpha1.KividbClusterSpec, error) {
 	if engine.Storage == nil || engine.Storage.Size.IsZero() {
 		return kividbv1alpha1.KividbClusterSpec{}, fmt.Errorf("spec.components.%s.storage.size is required", common.ComponentEngine)
 	}
 
 	spec := kividbv1alpha1.KividbClusterSpec{
-		// Shards stays nil: a single master and its replicas.
 		Replicas: replicas,
 		Image:    image,
 		Variant:  kividbv1alpha1.VariantStandard,
@@ -92,6 +137,11 @@ func clusterSpec(
 		AclConfigRef: &corev1.LocalObjectReference{Name: instance},
 		// The runtime reports the pods of a component through these labels.
 		PodLabels: podLabels,
+	}
+	if shards > 0 {
+		// Cluster mode. Left nil, Shards gives a single master and its
+		// replicas.
+		spec.Shards = &shards
 	}
 	if engine.Resources != nil {
 		spec.Resources = *engine.Resources
@@ -132,14 +182,22 @@ func buildConnectionDetails(c *controller.Context) (controller.ConnectionDetails
 	if err != nil {
 		return controller.ConnectionDetails{}, err
 	}
-	return connectionDetails(c.Name(), c.Namespace(), password), nil
+	return connectionDetails(c.Name(), c.Namespace(), password, shardsOf(c.Instance())), nil
 }
 
-// connectionDetails builds the details from known values.
-func connectionDetails(instance, namespace, password string) controller.ConnectionDetails {
-	host := fmt.Sprintf("%s.%s.svc", masterServiceName(instance), namespace)
+// connectionDetails builds the details from known values. shards is 0 for a
+// replicated cluster. A sharded cluster has no master Service: the Service
+// named after the cluster selects every pod and is the seed address for a
+// Redis Cluster client, which then follows the nodes' announced pod DNS names
+// (kividb-operator docs/CONFIGURATION.md, "Sharded clusters", Services).
+func connectionDetails(instance, namespace, password string, shards int32) controller.ConnectionDetails {
+	service := masterServiceName(instance)
+	if shards > 0 {
+		service = instance
+	}
+	host := fmt.Sprintf("%s.%s.svc", service, namespace)
 	port := strconv.Itoa(int(kividbPort))
-	return controller.ConnectionDetails{
+	details := controller.ConnectionDetails{
 		Type:     "kividb",
 		Provider: common.ProviderName,
 		Host:     host,
@@ -153,4 +211,9 @@ func connectionDetails(instance, namespace, password string) controller.Connecti
 			"replicasHost": fmt.Sprintf("%s-replicas.%s.svc", instance, namespace),
 		},
 	}
+	if shards > 0 {
+		details.AdditionalProperties["clusterMode"] = "true"
+		details.AdditionalProperties["shards"] = strconv.Itoa(int(shards))
+	}
+	return details
 }

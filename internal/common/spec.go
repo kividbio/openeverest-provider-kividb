@@ -19,4 +19,8 @@ const (
 	// TopologyReplication is the single-shard topology, matching the directory
 	// name under definition/topologies.
 	TopologyReplication = "replication"
+
+	// TopologySharded is KiviDB's cluster mode (the operator's spec.shards),
+	// matching the directory name under definition/topologies.
+	TopologySharded = "sharded"
 )

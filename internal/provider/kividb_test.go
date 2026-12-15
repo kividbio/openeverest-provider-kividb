@@ -38,7 +38,7 @@ func TestEnginePods(t *testing.T) {
 func TestClusterSpec(t *testing.T) {
 	in := instance("db", ptr.To(int32(1)), "5Gi")
 	engine := in.Spec.Components[common.ComponentEngine]
-	spec, err := clusterSpec("db", engine, "docker.io/kividb/kividb:v1.2.2", map[string]string{"k": "v"}, replicasOf(in))
+	spec, err := clusterSpec("db", engine, "docker.io/kividb/kividb:v1.2.2", map[string]string{"k": "v"}, replicasOf(in), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,13 +56,13 @@ func TestClusterSpec(t *testing.T) {
 	}
 
 	noStorage := instance("db", nil, "")
-	if _, err := clusterSpec("db", noStorage.Spec.Components[common.ComponentEngine], "img", nil, 2); err == nil {
+	if _, err := clusterSpec("db", noStorage.Spec.Components[common.ComponentEngine], "img", nil, 2, 0); err == nil {
 		t.Error("missing storage size must be an error")
 	}
 }
 
 func TestConnectionDetails(t *testing.T) {
-	cd := connectionDetails("db", "ns", "pa55")
+	cd := connectionDetails("db", "ns", "pa55", 0)
 	if cd.Host != "db-master.ns.svc" || cd.Port != "6380" || cd.Username != "default" {
 		t.Errorf("unexpected details: %+v", cd)
 	}

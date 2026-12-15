@@ -1,0 +1,18 @@
+# 9 shards x (2 replicas + master) = 27 pods, over the operator's cap of 24.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example-sharded
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shards: 9
+  components:
+    engine:
+      type: kividb
+      replicas: 2
+      storage:
+        size: 10Gi

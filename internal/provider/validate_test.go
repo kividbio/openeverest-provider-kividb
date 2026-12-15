@@ -20,11 +20,15 @@ func TestValidate(t *testing.T) {
 		want []string
 	}{
 		{fixture: "testdata/validate/minimal.yaml"},
-		// TODO: Add a fixture per rule, e.g.:
-		// {
-		//     fixture: "testdata/validate/even-replicas.yaml",
-		//     want:    []string{"spec.components[engine].replicas"},
-		// },
+		{fixture: "testdata/validate/sharded.yaml"},
+		{
+			fixture: "testdata/validate/sharded-too-many-pods.yaml",
+			want:    []string{"spec.components[engine].replicas"},
+		},
+		{
+			fixture: "testdata/validate/sharded-unknown-parameter.yaml",
+			want:    []string{"spec.topology.parameters.shard"},
+		},
 	}
 
 	for _, tt := range tests {

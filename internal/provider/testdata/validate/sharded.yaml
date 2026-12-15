@@ -1,0 +1,18 @@
+# A sharded Instance: 2 shards, each a master and one replica.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example-sharded
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shards: 2
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      storage:
+        size: 10Gi

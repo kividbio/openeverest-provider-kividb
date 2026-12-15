@@ -35,7 +35,19 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		errs = append(errs, field.Invalid(field.NewPath("metadata", "name"), in.Instance.Name,
 			fmt.Sprintf("must be at most %d characters: the operator derives pod and Service names from it", maxInstanceNameLength)))
 	}
+	if isSharded(in.Instance) {
+		if nodes := enginePods(in.Instance); nodes > maxClusterNodes {
+			errs = append(errs, field.Invalid(enginePath.Child("replicas"), replicasOf(in.Instance),
+				fmt.Sprintf("a sharded cluster runs at most %d pods (shards x (replicas + 1)); this asks for %d", maxClusterNodes, nodes)))
+		}
+	}
 	if in.Old != nil {
+		// The operator refuses to add or remove spec.shards on an existing
+		// cluster: a cluster is sharded, or not, for good.
+		if isSharded(in.Instance) != isSharded(in.Old) {
+			errs = append(errs, field.Forbidden(field.NewPath("spec", "topology", "type"),
+				"cannot change between replication and sharded after creation"))
+		}
 		// The operator applies a larger volume size only by hand and refuses
 		// a smaller one (docs/CONFIGURATION.md, "storage").
 		if oldEngine, ok := in.Old.Spec.Components[common.ComponentEngine]; ok &&

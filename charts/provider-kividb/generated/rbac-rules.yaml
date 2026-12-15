@@ -3,6 +3,14 @@
 - apiGroups:
     - ""
   resources:
+    - pods
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
+    - ""
+  resources:
     - secrets
   verbs:
     - create
@@ -20,14 +28,6 @@
   verbs:
     - create
     - patch
-- apiGroups:
-    - apiextensions.k8s.io
-  resourceNames:
-    - providers.core.openeverest.io
-  resources:
-    - customresourcedefinitions
-  verbs:
-    - get
 - apiGroups:
     - coordination.k8s.io
   resources:
@@ -73,10 +73,27 @@
     - list
     - watch
 - apiGroups:
-    - core.openeverest.io
-  resourceNames:
-    - kividb
+    - kividb.io
   resources:
-    - providers/status
+    - kividbaclconfigs
+    - kividbclusters
   verbs:
+    - create
+    - delete
+    - get
+    - list
     - patch
+    - update
+    - watch
+- apiGroups:
+    - kividb.io
+  resources:
+    - kividbclusters/finalizers
+  verbs:
+    - update
+- apiGroups:
+    - kividb.io
+  resources:
+    - kividbclusters/status
+  verbs:
+    - get
