@@ -61,7 +61,7 @@ func deleteVolumes(c *controller.Context) error {
 		return err
 	}
 	if len(pods.Items) > 0 {
-		return controller.WaitFor(fmt.Sprintf("%d KiviDB pods to stop before their volumes are deleted", len(pods.Items)))
+		return controller.WaitFor(fmt.Sprintf("the KiviDB pods to stop before their volumes are deleted (%d left)", len(pods.Items)))
 	}
 
 	pvcs := &corev1.PersistentVolumeClaimList{}
@@ -80,5 +80,5 @@ func deleteVolumes(c *controller.Context) error {
 			return fmt.Errorf("delete volume %s: %w", pvc.Name, err)
 		}
 	}
-	return controller.WaitFor(fmt.Sprintf("%d volumes to be deleted", len(pvcs.Items)))
+	return controller.WaitFor(fmt.Sprintf("the volumes to be deleted (%d left)", len(pvcs.Items)))
 }
