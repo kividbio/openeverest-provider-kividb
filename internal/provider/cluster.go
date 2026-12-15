@@ -108,7 +108,19 @@ func buildClusterSpec(c *controller.Context) (kividbv1alpha1.KividbClusterSpec, 
 	if err != nil {
 		return kividbv1alpha1.KividbClusterSpec{}, err
 	}
-	return clusterSpec(c.Name(), engine, image, c.PodLabels(common.ComponentEngine), replicasOf(in), shardsOf(in))
+	spec, err := clusterSpec(c.Name(), engine, image, c.PodLabels(common.ComponentEngine), replicasOf(in), shardsOf(in))
+	if err != nil {
+		return spec, err
+	}
+	// The engine build: the image is the version's with the variant's tag
+	// suffix (an image override is taken as it is), and the operator is told
+	// which build it runs.
+	variant := variantOf(in)
+	if engine.Image == "" {
+		spec.Image = variantImage(spec.Image, variant)
+	}
+	spec.Variant = operatorVariant(variant)
+	return spec, nil
 }
 
 // clusterSpec builds the KividbClusterSpec from already-resolved inputs. It
@@ -182,7 +194,32 @@ func buildConnectionDetails(c *controller.Context) (controller.ConnectionDetails
 	if err != nil {
 		return controller.ConnectionDetails{}, err
 	}
-	return connectionDetails(c.Name(), c.Namespace(), password, shardsOf(c.Instance())), nil
+	details := connectionDetails(c.Name(), c.Namespace(), password, shardsOf(c.Instance()))
+	if t := tlsOf(c.Instance()); t != nil {
+		ca, err := readCA(c, t)
+		if err != nil {
+			return controller.ConnectionDetails{}, err
+		}
+		withTLS(&details, password, ca)
+	}
+	return details, nil
+}
+
+// withTLS points the connection details at the TLS listener: port 6443, a
+// rediss:// URI and the CA certificate that signed the server's (when the
+// certificate Secret has one). The plaintext port stays open and is kept as
+// plaintextPort.
+func withTLS(details *controller.ConnectionDetails, password, ca string) {
+	port := strconv.Itoa(int(tlsPort))
+	details.AdditionalProperties["plaintextPort"] = details.Port
+	details.Port = port
+	details.URI = fmt.Sprintf("rediss://%s:%s@%s:%s",
+		url.QueryEscape(defaultUsername), url.QueryEscape(password), details.Host, port)
+	details.AdditionalProperties["scheme"] = "rediss"
+	details.AdditionalProperties["tls"] = "true"
+	if ca != "" {
+		details.AdditionalProperties[tlsCAKey] = ca
+	}
 }
 
 // connectionDetails builds the details from known values. shards is 0 for a
@@ -209,6 +246,7 @@ func connectionDetails(instance, namespace, password string, shards int32) contr
 		AdditionalProperties: map[string]string{
 			// Reads can be spread over the replicas through this Service.
 			"replicasHost": fmt.Sprintf("%s-replicas.%s.svc", instance, namespace),
+			"scheme":       "redis",
 		},
 	}
 	if shards > 0 {

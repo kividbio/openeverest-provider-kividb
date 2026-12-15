@@ -4,7 +4,9 @@
 # with the password; backups: an on-demand Backup to SeaweedFS S3, a new
 # Instance seeded from it, an in-place Restore refused, Backup deletion with
 # deletionPolicy Delete and Retain, a scheduled run mirrored as a Backup;
-# replica scale, version change with data kept, delete
+# replica scale, version change with data kept; engine builds and TLS: a
+# full-build Instance with TLS on (rediss, the generated CA verified, Lua),
+# then TLS off and the lua build; delete
 # with the volumes kept (and the data picked up by an Instance of the same
 # name), delete with the volumes removed.
 apiVersion: chainsaw.kyverno.io/v1alpha1
@@ -220,6 +222,54 @@ spec:
               expect_eq "$(kc get instance kv -o jsonpath='{.status.version}')" 1.2.2 "Instance status.version"
               expect_eq "$(rcli kv GET before-upgrade)" yes "key written before the change"
               expect_eq "$(rcli kv GET greeting)" hello-openeverest "older key"
+
+    - name: variant-and-tls
+      try:
+        - apply:
+            file: 40-tls-instance.yaml
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              expect_match "$(rcli kv EVAL 'return 1' 0 2>&1)" 'ERR' "EVAL on the standard build"
+              wait_ready kvt
+              expect_eq "$(kc get kividbcluster kvt -o jsonpath='{.spec.image} {.spec.variant} {.spec.configRef.name}')" \
+                "docker.io/kividb/kividb:v1.2.2-full full kvt" "image, variant, configRef"
+              expect_eq "$(kc get kividbconfig kvt -o jsonpath='{.spec.tls.enabled} {.spec.tls.port} {.spec.tls.certSecretRef.name}')" \
+                "true 6443 kvt-tls" "KividbConfig TLS"
+              S=$(conn_secret kvt)
+              expect_eq "$(secret_value "$S" port)" 6443 "port (TLS)"
+              expect_eq "$(secret_value "$S" scheme)" rediss scheme
+              expect_eq "$(secret_value "$S" plaintextPort)" 6380 plaintextPort
+              P=$(secret_value "$S" password)
+              expect_same "$(secret_value "$S" uri)" "rediss://default:$P@kvt-master.$NAMESPACE.svc:6443" "uri = rediss://default:<password>@kvt-master.$NAMESPACE.svc:6443"
+              expect_match "$(secret_ca "$S")" 'BEGIN CERTIFICATE' "ca.crt in the connection Secret"
+              expect_same "$(secret_ca "$S")" "$(secret_ca kvt-tls)" "ca.crt = the generated CA"
+              expect_eq "$(rcli kvt SET over-tls yes)" OK "SET over TLS, certificate verified"
+              expect_eq "$(rcli kvt GET over-tls)" yes "GET over TLS"
+              expect_eq "$(rcli kvt EVAL "return redis.call('GET', KEYS[1])" 1 over-tls)" yes "EVAL on the full build"
+              H=$(secret_value "$S" host)
+              expect_match "$(kc exec cli -- redis-cli --tls -h "$H" -p 6443 --user default --pass "$P" --no-auth-warning PING 2>&1 || true)" \
+                '[Cc]ertificate|SSL|TLS' "TLS without the CA is refused by the client"
+              expect_eq "$(kc exec cli -- redis-cli --tls --cacert /tmp/kvt-ca.crt -u "$(secret_value "$S" uri)" --no-auth-warning GET over-tls)" yes "GET through the rediss uri"
+              expect_eq "$(kc exec cli -- redis-cli -h "$H" -p 6380 --user default --pass "$P" --no-auth-warning GET over-tls)" yes "the plaintext port stays open"
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              kc patch instance kvt --type merge -p '{"spec":{"parameters":{"tls":{"enabled":false}},"components":{"engine":{"parameters":{"variant":"lua"}}}}}'
+              wait_until 120 "KividbCluster image is v1.2.2-lua" cluster_image_is kvt docker.io/kividb/kividb:v1.2.2-lua
+              wait_until 900 "every pod runs v1.2.2-lua and is ready" pods_ready kvt 2 kividb:v1.2.2-lua
+              wait_ready kvt
+              S=$(conn_secret kvt)
+              expect_eq "$(secret_value "$S" scheme) $(secret_value "$S" port)" "redis 6380" "TLS off: scheme and port"
+              expect_eq "$(kc get secret "$S" -o jsonpath='{.data.ca\.crt}')" "" "TLS off: no ca.crt"
+              wait_until 60 "KividbConfig kvt deleted" absent kividbconfig kvt
+              expect_eq "$(rcli kvt GET over-tls)" yes "data kept across the variant change"
+              expect_eq "$(rcli kvt EVAL "return redis.call('GET', KEYS[1])" 1 over-tls)" yes "EVAL on the lua build"
+              kc patch instance kvt --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
+              wait_ready kvt
+              delete_instance kvt
 
     - name: delete-keeps-volumes
       try:

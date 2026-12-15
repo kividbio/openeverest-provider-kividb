@@ -25,6 +25,9 @@ package provider
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbclusters/status,verbs=get
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbclusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kividb.io,resources=kividbaclconfigs,verbs=get;list;watch;create;update;patch;delete
+//
+// The engine's KividbConfig: the TLS listener (and its certificate Secret).
+// +kubebuilder:rbac:groups=kividb.io,resources=kividbconfigs,verbs=get;list;watch;create;update;patch;delete
 // Sync calls c.PodLabels for the engine, so the runtime counts the pods that
 // carry those labels into the Instance's status.components: it needs to list
 // and watch pods.

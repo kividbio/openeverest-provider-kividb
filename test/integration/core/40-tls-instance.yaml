@@ -1,0 +1,27 @@
+# The full engine build (TLS and Lua) with the TLS listener on and a
+# certificate the provider generates.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kvt
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  parameters:
+    tls:
+      enabled: true
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      parameters:
+        variant: full
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      storage:
+        size: 1Gi

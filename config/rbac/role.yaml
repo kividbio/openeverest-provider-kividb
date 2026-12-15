@@ -158,6 +158,7 @@ rules:
   resources:
   - kividbaclconfigs
   - kividbclusters
+  - kividbconfigs
   - kividbsnapshotconfigs
   verbs:
   - create

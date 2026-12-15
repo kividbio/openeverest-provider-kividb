@@ -33,6 +33,15 @@ spec:
               refused long-name.yaml 'metadata.name.*at most 40 characters'
               refused no-storage-size.yaml 'spec.components\[engine\].storage.size'
 
+    - name: variant-and-tls-refusals
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              refused tls-standard-build.yaml 'spec.parameters.tls.enabled.*standard engine build has no TLS listener'
+              refused tls-sharded.yaml 'spec.parameters.tls.enabled.*replicated Instances only'
+              refused unknown-variant.yaml 'variant'
+
     - name: backup-refusals
       try:
         - apply:

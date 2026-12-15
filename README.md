@@ -200,6 +200,62 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
   (`0 0 31 2 *`); Kubernetes logs an `InvalidSchedule` warning event for it,
   which is harmless.
 
+## Engine variants and TLS
+
+KiviDB ships four builds of each version. The engine parameter `variant`
+picks one; the image is the version's image with the build's tag suffix
+(`docker.io/kividb/kividb:v1.2.2-lua`):
+
+| `spec.components.engine.parameters.variant` | Build |
+|---|---|
+| `standard` (default) | no TLS listener, no Lua scripting |
+| `lua` | Lua scripting: `EVAL`, `EVALSHA`, `FUNCTION` |
+| `tls` | the TLS listener |
+| `full` | TLS and Lua |
+
+Changing the variant rolls the pods, one at a time, with the data kept. An
+image override (`spec.components.engine.image`) is run as it is; `variant`
+then only tells the operator which build it is.
+
+TLS for clients is an Instance parameter (`examples/instance-tls.yaml`):
+
+```yaml
+spec:
+  parameters:
+    tls:
+      enabled: true
+      # certificateSecretName: my-cert   # tls.crt, tls.key, ca.crt
+  components:
+    engine:
+      parameters:
+        variant: full    # or tls
+```
+
+- Without `certificateSecretName` the provider generates a CA and a server
+  certificate (ECDSA P-256, valid 10 years, not renewed) into `<name>-tls`,
+  for the names of the Instance's Services and pods
+  (`<name>-master.<ns>.svc` and the rest). With it, the named Secret is used
+  as it is; renew it there (cert-manager does) and the pods pick it up when
+  they restart.
+- The connection Secret then carries what a client needs: `port` 6443,
+  `uri` `rediss://default:<password>@<name>-master.<ns>.svc:6443`,
+  `scheme: rediss`, `tls: "true"` and the CA as `ca.crt` (when the
+  certificate Secret has one). Without TLS, `scheme` is `redis`.
+- The plaintext port 6380 stays open (`plaintextPort` in the connection
+  Secret): kividb-operator 0.7.1 always configures it, and replication
+  between the pods uses it. TLS is between clients and the server; clients
+  are not asked for certificates.
+- Refused with a message: TLS on the `standard` or `lua` build ("has no
+  TLS listener"), and TLS on a sharded Instance (kividb-operator 0.7.1
+  announces only the plaintext port to cluster clients). A variant name
+  other than the four is refused by the schema.
+- Turning TLS off later points the connection Secret back at 6380 and
+  removes the engine config; the generated `<name>-tls` Secret is kept (it
+  goes with the Instance).
+- A client outside the cluster (feature "Exposure" below) connecting by IP
+  or an external name does not match the generated certificate's names:
+  bring a certificate for that name.
+
 ## What works
 
 | Capability | State |
@@ -215,8 +271,9 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
 | Status | maps the operator's phase, `Ready` condition, pod roles, `cluster_state` and slot moves to availability and convergence; pods are counted into `status.components` |
-| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules; the published schemas refuse unknown parameters and values |
+| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules, TLS on a build without it or on a sharded Instance; the published schemas refuse unknown parameters and values |
 | Backups | tested: on-demand and scheduled backups to S3 (replicated and sharded), a new replicated Instance seeded from a Backup, Backup deletion removing the archive: see "Backups and restore" |
+| Engine builds and TLS | tested: the `full` build with TLS on (rediss, the generated CA verified by the client, Lua), then TLS off and the `lua` build with the data kept: see "Engine variants and TLS" |
 | kividb-operator | installed by the chart by default, or an existing one used (`operator.enabled=false`) |
 
 ## Not yet implemented
@@ -227,8 +284,6 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
 - Monitoring: the operator offers `monitoring.enabled` (redis_exporter) and a
   `ServiceMonitor`; the provider declares no monitoring support
   (`definition/monitoring.yaml` is untouched).
-- TLS (the `-tls` image variant) and Lua (`-lua`, `-full` variants): only the
-  standard variant is offered.
 - External exposure (LoadBalancer / NodePort): the operator only creates
   ClusterIP Services.
 - Volume resize: a larger size is accepted but the operator applies it only

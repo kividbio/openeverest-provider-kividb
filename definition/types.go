@@ -17,6 +17,28 @@ type Parameters struct {
 	// +default="Retain"
 	// +optional
 	VolumesOnDelete VolumesOnDelete `json:"volumesOnDelete,omitempty"`
+
+	// TLS turns on a TLS listener for clients, next to the plaintext port.
+	// It needs an engine build with TLS (spec.components.engine.parameters
+	// variant tls or full) and a replicated Instance.
+	// +optional
+	TLS *TLSParameters `json:"tls,omitempty"`
+}
+
+// TLSParameters configures the TLS listener for clients.
+type TLSParameters struct {
+	// Enabled turns the TLS listener on (port 6443). The connection Secret
+	// then names the TLS port, a rediss:// URI and the CA certificate.
+	// +optional
+	Enabled bool `json:"enabled,omitempty"`
+
+	// CertificateSecretName names a Secret in the Instance's namespace with
+	// the server certificate: tls.crt, tls.key and, for the connection
+	// Secret, ca.crt. Left empty, the provider generates a CA and a
+	// certificate for the Instance's Services into <name>-tls.
+	// +kubebuilder:validation:MaxLength=253
+	// +optional
+	CertificateSecretName string `json:"certificateSecretName,omitempty"`
 }
 
 // VolumesOnDelete is what Cleanup does with an instance's volumes. The words

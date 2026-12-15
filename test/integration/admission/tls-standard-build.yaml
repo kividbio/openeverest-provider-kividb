@@ -1,0 +1,19 @@
+# TLS on the standard engine build, which has no TLS listener.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: tls-standard
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  parameters:
+    tls:
+      enabled: true
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

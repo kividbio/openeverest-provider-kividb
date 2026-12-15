@@ -13,6 +13,26 @@ spec:
           version: 1.2.1
   components:
     engine:
+      parametersSchema:
+        openAPIV3Schema:
+          description: |-
+            KividbParameters are the engine component's parameters
+            (spec.components.engine.parameters).
+          properties:
+            variant:
+              default: standard
+              description: |-
+                Variant is the build of the KiviDB engine image: standard (no TLS, no
+                Lua), lua (Lua scripting: EVAL, EVALSHA, FUNCTION), tls (a TLS
+                listener) or full (TLS and Lua). The image is the version's image with
+                the variant's tag suffix (v1.2.2-lua). Changing it rolls the pods.
+              enum:
+                - standard
+                - lua
+                - tls
+                - full
+              type: string
+          type: object
       type: kividb
   defaultVersion: 1.2.2
   parametersSchema:
@@ -22,6 +42,26 @@ spec:
         definition/provider.yaml references this type through parametersSchema,
         and provider-sdk generate publishes it as the Provider's parametersSchema.
       properties:
+        tls:
+          description: |-
+            TLS turns on a TLS listener for clients, next to the plaintext port.
+            It needs an engine build with TLS (spec.components.engine.parameters
+            variant tls or full) and a replicated Instance.
+          properties:
+            certificateSecretName:
+              description: |-
+                CertificateSecretName names a Secret in the Instance's namespace with
+                the server certificate: tls.crt, tls.key and, for the connection
+                Secret, ca.crt. Left empty, the provider generates a CA and a
+                certificate for the Instance's Services into <name>-tls.
+              maxLength: 253
+              type: string
+            enabled:
+              description: |-
+                Enabled turns the TLS listener on (port 6443). The connection Secret
+                then names the TLS port, a rediss:// URI and the CA certificate.
+              type: boolean
+          type: object
         volumesOnDelete:
           default: Retain
           description: |-

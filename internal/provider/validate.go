@@ -42,6 +42,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		}
 	}
 	errs = append(errs, validateBackup(in.Instance)...)
+	errs = append(errs, validateTLS(in.Instance)...)
 	if in.Old != nil {
 		// The operator refuses to add or remove spec.shards on an existing
 		// cluster: a cluster is sharded, or not, for good.

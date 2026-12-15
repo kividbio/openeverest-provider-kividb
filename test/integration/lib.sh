@@ -95,8 +95,16 @@ secret_value() {
   kc get secret "$1" -o jsonpath="{.data.$2}" | base64 -d
 }
 
+# secret_ca <secret>: the ca.crt key of a Secret (the dot needs escaping in
+# jsonpath).
+secret_ca() {
+  kc get secret "$1" -o jsonpath='{.data.ca\.crt}' | base64 -d
+}
+
 # rcli <instance> <redis-cli args...>: runs redis-cli in the client pod
 # against the host, port and password of the instance's connection Secret.
+# With scheme rediss it connects with TLS and checks the server certificate
+# against the Secret's ca.crt.
 rcli() {
   local name=$1 sec host port pass
   shift
@@ -104,6 +112,14 @@ rcli() {
   host=$(secret_value "$sec" host)
   port=$(secret_value "$sec" port)
   pass=$(secret_value "$sec" password)
+  if [ "$(secret_value "$sec" scheme)" = rediss ]; then
+    # The CA goes in as an argument, not through exec stdin (which can
+    # arrive cut short), and replaces the file in one rename.
+    kc exec cli -- sh -c 'printf "%s\n" "$2" > "$1.tmp" && mv "$1.tmp" "$1"' \
+      sh "/tmp/$name-ca.crt" "$(secret_ca "$sec")"
+    kc exec cli -- redis-cli --tls --cacert "/tmp/$name-ca.crt" -h "$host" -p "$port" --user default --pass "$pass" --no-auth-warning "$@"
+    return
+  fi
   kc exec cli -- redis-cli -h "$host" -p "$port" --user default --pass "$pass" --no-auth-warning "$@"
 }
 

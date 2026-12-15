@@ -79,6 +79,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 	spec.BootstrapFromSnapshot = bootstrap
+	if err := ensureTLSSecret(c); err != nil {
+		return err
+	}
+	if spec.ConfigRef, err = reconcileEngineConfig(c); err != nil {
+		return err
+	}
 	if spec.SnapshotConfigRef, err = reconcileSnapshotConfig(c); err != nil {
 		return err
 	}

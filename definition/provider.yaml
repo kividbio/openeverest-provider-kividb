@@ -10,7 +10,8 @@
 name: kividb
 
 # Instance-wide parameters (Instance.spec.parameters), a Go type in
-# definition/types.go: volumesOnDelete (Retain, the default, or Delete).
+# definition/types.go: volumesOnDelete (Retain, the default, or Delete) and
+# tls (the TLS listener for clients).
 parametersSchema: Parameters
 
 # Components map logical component names to their type.
@@ -19,6 +20,8 @@ components:
   # engine runs the KiviDB server and backs the KividbCluster resource.
   engine:
     type: kividb
+    # definition/components: variant (standard, lua, tls, full).
+    parametersSchema: KividbParameters
 
 # Component types: the kind of the software each type runs, published as
 # Provider.spec.componentTypes.<type>.kind and matched by monitoring classes.

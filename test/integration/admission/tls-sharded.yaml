@@ -1,0 +1,22 @@
+# TLS on a sharded Instance: cluster clients would be sent to the plaintext
+# port.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: tls-sharded
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: sharded
+  parameters:
+    tls:
+      enabled: true
+  components:
+    engine:
+      type: kividb
+      parameters:
+        variant: tls
+      storage:
+        size: 1Gi

@@ -3,8 +3,8 @@
 # (spec.image). The tags exist on docker.io/kividb/kividb (and, per the
 # operator docs, on ghcr.io/kividbio/kividb).
 #
-# Only the standard variant is offered for now (no TLS listener, no Lua). The
-# "-tls", "-lua" and "-full" tags are not exposed yet: see README, "Not yet".
+# These are the standard builds. The engine parameter `variant` (lua, tls,
+# full) selects the build with that tag suffix, e.g. v1.2.2-lua.
 
 componentTypes:
   kividb:

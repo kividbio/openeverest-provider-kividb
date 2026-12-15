@@ -1,0 +1,18 @@
+# An engine build that does not exist.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: bad-variant
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      parameters:
+        variant: tiny
+      storage:
+        size: 1Gi
