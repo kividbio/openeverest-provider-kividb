@@ -1,0 +1,15 @@
+# Refused: the name is over 40 characters (the operator derives pod and Service names from it).
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: a-name-that-is-longer-than-forty-characters
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

@@ -1,0 +1,15 @@
+# What the provider creates from 10-create-instance.yaml: a KividbCluster in
+# cluster mode, with the default version's image.
+apiVersion: kividb.io/v1alpha1
+kind: KividbCluster
+metadata:
+  name: kvs
+spec:
+  image: docker.io/kividb/kividb:v1.2.2
+  shards: 2
+  replicas: 1
+  port: 6380
+  storage:
+    size: 1Gi
+  aclConfigRef:
+    name: kvs

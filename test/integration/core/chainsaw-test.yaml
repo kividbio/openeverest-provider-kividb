@@ -1,30 +1,25 @@
 ---
-# Core lifecycle suite — skeleton.
-#
-# Ships with a single step that verifies the provider deployment is running.
-# The commented-out steps below show the recommended lifecycle test pattern;
-# enable and adapt them once your provider implements Sync/Status.
-#
-# For a complete example, see:
-# https://github.com/openeverest/provider-percona-server-mongodb/tree/main/test/integration/core
+# Lifecycle of a replicated Instance against the real kividb-operator:
+# create and readiness, the connection Secret, SET/GET through the Service
+# with the password, replica scale, version change with data kept, delete
+# with the volumes kept (and the data picked up by an Instance of the same
+# name), delete with the volumes removed.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
   name: core
 spec:
-  description: |
-    Lifecycle of an Instance: create, simulate operator readiness, update,
-    and delete.
+  description: Replicated Instance lifecycle (topology replication).
 
-  # Collect diagnostics when a step fails.
   catch:
     - script:
+        content: kubectl -n $NAMESPACE get instance,kividbcluster,kividbaclconfig,pods,pvc,secret -o wide
+    - script:
         content: kubectl -n $NAMESPACE get instance -o yaml
-    # TODO: also dump your operator-native CR, e.g.:
-    # - script:
-    #     content: kubectl -n $NAMESPACE get <operator-resource> -o yaml
+    - script:
+        content: kubectl -n $NAMESPACE get kividbcluster -o yaml
     - podLogs:
-        namespace: provider-system
+        namespace: everest-system
         selector: app.kubernetes.io/name=provider-kividb
         tail: 100
 
@@ -32,45 +27,124 @@ spec:
     - name: provider-deployed
       try:
         - assert:
-            file: 00-assert.yaml
+            file: ../provider-ready.yaml
+        - apply:
+            file: ../client.yaml
 
-    # TODO: enable once your provider implements Sync().
-    # Applies an Instance and asserts the provider creates the
-    # operator-native CR with the expected spec.
-    # - name: create-instance
-    #   try:
-    #     - apply:
-    #         file: 10-create-instance.yaml
-    #     - assert:
-    #         file: 10-assert.yaml
+    - name: replicated-create
+      try:
+        - apply:
+            file: 10-create-instance.yaml
+        - assert:
+            file: 10-assert.yaml
 
-    # TODO: enable once your provider implements Status().
-    # The operator is scaled to 0 in integration tests, so simulate it
-    # marking the cluster ready by patching the operator-native CR status,
-    # then assert the Instance reports phase Running.
-    # - name: instance-ready
-    #   try:
-    #     - script:
-    #         content: |
-    #           kubectl patch <operator-resource>/test-instance --subresource status -n $NAMESPACE \
-    #             -p '{"status":{"state":"ready"}}' --type=merge
-    #     - assert:
-    #         file: 11-assert.yaml
+    - name: replicated-ready
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              wait_ready kv
+              expect_eq "$(member_pods kv)" 2 "pods (master + 1 replica)"
+              kc wait --for=condition=Ready pod/cli --timeout=300s
+        - assert:
+            file: 11-assert.yaml
 
-    # TODO: enable once your provider implements Cleanup().
-    # Deletes the Instance and waits for the provider to tear everything
-    # down. With the operator scaled to 0, you may need to clear finalizers
-    # on the operator-native CR (nothing processes them):
-    # - name: delete-instance
-    #   try:
-    #     - script:
-    #         content: |
-    #           kubectl -n $NAMESPACE delete instance/test-instance --wait=false
-    #           kubectl -n $NAMESPACE patch <operator-resource>/test-instance \
-    #             -p '{"metadata":{"finalizers":null}}' --type merge
-    #     - wait:
-    #         apiVersion: core.openeverest.io/v1alpha1
-    #         kind: Instance
-    #         name: test-instance
-    #         for:
-    #           deletion: {}
+    - name: connection-secret
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              S=$(conn_secret kv)
+              expect_eq "$S" kv-conn "connection Secret name"
+              log "keys: $(kc get secret "$S" -o jsonpath='{.data}' | tr -d '{}"' | sed 's/:[^,]*//g')"
+              expect_eq "$(secret_value "$S" host)" "kv-master.$NAMESPACE.svc" host
+              expect_eq "$(secret_value "$S" port)" 6380 port
+              expect_eq "$(secret_value "$S" username)" default username
+              P=$(secret_value "$S" password)
+              expect_eq "${#P}" 32 "password length"
+              expect_same "$P" "$(secret_value kv-password password)" "password = the generated Secret's"
+              expect_same "$(secret_value "$S" uri)" "redis://default:$P@kv-master.$NAMESPACE.svc:6380" "uri = redis://default:<password>@kv-master.$NAMESPACE.svc:6380"
+              expect_eq "$(secret_value "$S" replicasHost)" "kv-replicas.$NAMESPACE.svc" replicasHost
+              expect_eq "$(kc get secret "$S" -o jsonpath='{.data.clusterMode}')" "" "no clusterMode key"
+
+    - name: set-get-with-password
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              S=$(conn_secret kv)
+              H=$(secret_value "$S" host)
+              expect_match "$(kc exec cli -- redis-cli -h "$H" -p 6380 PING 2>&1)" NOAUTH "PING without the password"
+              expect_eq "$(rcli kv SET greeting hello-openeverest)" OK "SET with the password"
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "GET with the password"
+              U=$(secret_value "$S" uri)
+              expect_eq "$(kc exec cli -- redis-cli -u "$U" --no-auth-warning GET greeting)" hello-openeverest "GET through the uri"
+              expect_match "$(rcli kv ROLE | head -1)" '^master$' "the host is the master"
+              wait_until 60 "the replica serves the key" replica_has kv greeting hello-openeverest
+
+    - name: scale-replicas
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"replicas":2}}}}'
+              wait_ready kv
+              expect_eq "$(kc get kividbcluster kv -o jsonpath='{.spec.replicas}')" 2 "KividbCluster spec.replicas"
+              wait_until 300 "3 ready pods" pods_ready kv 3
+              expect_eq "$(member_pods kv)" 3 "pods (master + 2 replicas)"
+              wait_until 120 "two replicas connected" connected_replicas kv 2
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "data kept"
+
+    - name: version-change-keeps-data
+      try:
+        - script:
+            timeout: 20m
+            content: |
+              . ../lib.sh
+              expect_match "$(rcli kv INFO server | tr -d '\r' | grep kividb_version)" 'kividb_version:1\.2\.1' "engine before"
+              expect_eq "$(rcli kv SET before-upgrade yes)" OK "SET before the version change"
+              kc patch instance kv --type merge -p '{"spec":{"version":"1.2.2"}}'
+              wait_until 120 "KividbCluster image is v1.2.2" cluster_image_is kv docker.io/kividb/kividb:v1.2.2
+              wait_until 900 "every pod runs v1.2.2 and is ready" pods_ready kv 3 kividb:v1.2.2
+              wait_ready kv
+              expect_match "$(rcli kv INFO server | tr -d '\r' | grep kividb_version)" 'kividb_version:1\.2\.2' "engine after"
+              expect_eq "$(kc get instance kv -o jsonpath='{.status.version}')" 1.2.2 "Instance status.version"
+              expect_eq "$(rcli kv GET before-upgrade)" yes "key written before the change"
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "older key"
+
+    - name: delete-keeps-volumes
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              expect_eq "$(rcli kv SET kept-across-delete still-here)" OK "SET before the delete"
+              rcli kv WAIT 2 5000 >/dev/null
+              BEFORE=$(volumes kv)
+              expect_eq "$BEFORE" "data-kv-0 data-kv-1 data-kv-2" "volumes before the delete"
+              delete_instance kv
+              expect_eq "$(volumes kv)" "$BEFORE" "volumes after the delete (volumesOnDelete unset: Retain)"
+        - apply:
+            file: 80-recreate-instance.yaml
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              wait_ready kv
+              expect_eq "$(rcli kv GET kept-across-delete)" still-here "the new Instance of the same name has the old data"
+              expect_eq "$(volumes kv)" "data-kv-0 data-kv-1 data-kv-2" "the same volumes, no new ones"
+
+    - name: delete-removes-volumes
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              kc patch instance kv --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
+              wait_ready kv
+              expect_eq "$(volumes kv)" "data-kv-0 data-kv-1 data-kv-2" "volumes before the delete"
+              delete_instance kv
+              expect_eq "$(volumes kv)" "" "volumes after the delete (volumesOnDelete: Delete)"
+              kc get events --field-selector involvedObject.kind=PersistentVolumeClaim -o custom-columns=REASON:.reason,OBJECT:.involvedObject.name --no-headers | tail -5 || true

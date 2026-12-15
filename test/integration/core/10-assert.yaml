@@ -1,38 +1,31 @@
-# Expected outcome of the create-instance step: the accepted Instance and the
-# kividb-operator resources the provider must create from it. Chainsaw asserts
-# are partial: only the fields listed here are checked.
-#
-# NOT RUN: this suite has never been executed (no cluster was available).
-apiVersion: core.openeverest.io/v1alpha1
-kind: Instance
-metadata:
-  name: test-instance
-spec:
-  providerRef:
-    name: kividb
----
+# What the provider creates from 10-create-instance.yaml: the KividbCluster
+# (version 1.2.1 resolved to its image, replicas, port, volume, ACL config),
+# the KividbAclConfig that points at the generated password, and the password
+# Secret. Chainsaw asserts are partial: only the fields listed are checked.
 apiVersion: kividb.io/v1alpha1
 kind: KividbCluster
 metadata:
-  name: test-instance
+  name: kv
 spec:
+  image: docker.io/kividb/kividb:v1.2.1
+  variant: standard
   replicas: 1
   port: 6380
   storage:
-    size: 10Gi
+    size: 1Gi
   aclConfigRef:
-    name: test-instance
+    name: kv
 ---
 apiVersion: kividb.io/v1alpha1
 kind: KividbAclConfig
 metadata:
-  name: test-instance
+  name: kv
 spec:
   requirePassSecretRef:
-    name: test-instance-password
+    name: kv-password
     key: password
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: test-instance-password
+  name: kv-password

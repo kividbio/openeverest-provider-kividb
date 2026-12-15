@@ -1,5 +1,7 @@
 ---
-# Chainsaw configuration shared by all integration test suites.
+# Chainsaw configuration shared by all suites. The suites run against a real
+# kividb-operator, so engine pods are scheduled, pulled and started: the
+# timeouts are minutes, and the script steps set their own longer ones.
 # See https://kyverno.github.io/chainsaw/latest/configuration/ for options.
 apiVersion: chainsaw.kyverno.io/v1alpha2
 kind: Configuration
@@ -7,12 +9,15 @@ metadata:
   name: integration
 spec:
   timeouts:
-    apply: 30s
-    assert: 30s
-    delete: 30s
-    error: 30s
-    exec: 60s
-    cleanup: 60s
+    apply: 1m
+    assert: 5m
+    delete: 10m
+    error: 1m
+    exec: 10m
+    cleanup: 10m
+  execution:
+    # One suite at a time: they share the cluster's CPU and the operator.
+    parallel: 1
   cleanup:
     skipDelete: false
   report:

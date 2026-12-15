@@ -1,19 +1,21 @@
 #!/bin/bash
 
 # Environment variables sourced by the `make test-integration*` targets before
-# running chainsaw. Use it to pin the operator/engine versions your tests run
-# against so they are reproducible locally and in CI.
-#
-# Reference values in chainsaw test files via ($values) bindings or plain
-# environment substitution in `script:` steps.
+# running chainsaw: the versions the suites run against.
 
 export PROVIDER_ROOT_PATH=${PROVIDER_ROOT_PATH:-${PWD}}
 echo "PROVIDER_ROOT_PATH=${PROVIDER_ROOT_PATH}"
 
-# TODO: pin the versions of your operator and database engine, e.g.:
-#
-# export MY_OPERATOR_VERSION=${MY_OPERATOR_VERSION:-"1.2.3"}
-# echo "MY_OPERATOR_VERSION=${MY_OPERATOR_VERSION}"
-#
-# export MY_DB_ENGINE_VERSION=${MY_DB_ENGINE_VERSION:-"8.0.0"}
-# echo "MY_DB_ENGINE_VERSION=${MY_DB_ENGINE_VERSION}"
+# OpenEverest (the chart and the runtime this provider is built against).
+export OPENEVEREST_VERSION=${OPENEVEREST_VERSION:-"2.0.0-alpha.1"}
+echo "OPENEVEREST_VERSION=${OPENEVEREST_VERSION}"
+
+# kividb-operator: the chart dependency (charts/provider-kividb/Chart.yaml)
+# and the Go module (go.mod).
+export KIVIDB_OPERATOR_VERSION=${KIVIDB_OPERATOR_VERSION:-"0.7.1"}
+echo "KIVIDB_OPERATOR_VERSION=${KIVIDB_OPERATOR_VERSION}"
+
+# The engine versions the suites use (definition/versions.yaml): the core
+# suite starts at the older one and changes to the newer one.
+export KIVIDB_ENGINE_VERSIONS=${KIVIDB_ENGINE_VERSIONS:-"1.2.1 1.2.2"}
+echo "KIVIDB_ENGINE_VERSIONS=${KIVIDB_ENGINE_VERSIONS}"

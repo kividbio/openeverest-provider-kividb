@@ -1,0 +1,46 @@
+---
+# The provider's admission webhook refuses Instances the kividb-operator
+# cannot run, and changes it cannot make, before anything is created.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: admission
+spec:
+  description: Admission refusals of the provider's Instance webhook.
+
+  catch:
+    - script:
+        content: kubectl -n $NAMESPACE get instance -o yaml
+    - podLogs:
+        namespace: everest-system
+        selector: app.kubernetes.io/name=provider-kividb
+        tail: 50
+
+  steps:
+    - name: provider-deployed
+      try:
+        - assert:
+            file: ../provider-ready.yaml
+
+    - name: refused-on-create
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              refused too-many-pods.yaml 'spec.components\[engine\].replicas.*at most 24 pods'
+              refused unknown-parameter.yaml 'spec.topology.parameters.shard'
+              refused bad-volumes-on-delete.yaml 'spec.parameters.volumesOnDelete'
+              refused long-name.yaml 'metadata.name.*at most 40 characters'
+              refused no-storage-size.yaml 'spec.components\[engine\].storage.size'
+
+    - name: refused-on-update
+      try:
+        - apply:
+            file: 20-existing.yaml
+        - script:
+            content: |
+              . ../lib.sh
+              patch_refused adm '{"spec":{"topology":{"type":"sharded"}}}' 'spec.topology.type.*replication and sharded'
+              patch_refused adm '{"spec":{"components":{"engine":{"storage":{"size":"512Mi"}}}}}' 'storage.size.*cannot shrink'
+              patch_refused adm '{"spec":{"parameters":{"volumesOnDelete":"Never"}}}' 'spec.parameters.volumesOnDelete'
+              expect_eq "$(kc get instance adm -o jsonpath='{.spec.topology.type} {.spec.components.engine.storage.size}')" "replication 1Gi" "the Instance is unchanged"

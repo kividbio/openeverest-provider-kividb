@@ -1,0 +1,18 @@
+# An accepted Instance that the updates below try to change in refused ways.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: adm
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  parameters:
+    volumesOnDelete: Delete
+  components:
+    engine:
+      type: kividb
+      replicas: 0
+      storage:
+        size: 1Gi

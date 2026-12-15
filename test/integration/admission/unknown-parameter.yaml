@@ -1,0 +1,17 @@
+# Refused: "shard" is not a parameter of the sharded topology (it is "shards").
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: unknown-parameter
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shard: 2
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

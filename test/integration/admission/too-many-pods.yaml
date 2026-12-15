@@ -1,0 +1,18 @@
+# Refused: 9 shards x (2 replicas + 1) = 27 pods, over the operator's 24.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: too-many-pods
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shards: 9
+  components:
+    engine:
+      type: kividb
+      replicas: 2
+      storage:
+        size: 1Gi

@@ -1,0 +1,17 @@
+# A redis-cli client in the test namespace; the script steps run redis-cli in
+# it against the Services named in the connection Secret.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cli
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: cli
+      image: redis:8-alpine
+      command: ["sleep", "36000"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi

@@ -1,0 +1,27 @@
+# A sharded Instance (KiviDB cluster mode): 2 shards of a master and one
+# replica. volumesOnDelete: Delete is set from the start, so the delete at
+# the end must remove the volumes of every shard, including the one added by
+# the shard change.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kvs
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: sharded
+    parameters:
+      shards: 2
+  parameters:
+    volumesOnDelete: Delete
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      storage:
+        size: 1Gi

@@ -1,9 +1,22 @@
-# The provider must be deployed and ready before the suite runs
-# (see the deploy-provider-ci Make target).
-apiVersion: apps/v1
-kind: Deployment
+# The Instance created again with the name of the deleted one, whose volumes
+# were kept (no volumesOnDelete): the new master must start on the old data.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
 metadata:
-  name: provider-kividb
-  namespace: provider-system
-status:
-  readyReplicas: 1
+  name: kv
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      replicas: 2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      storage:
+        size: 1Gi

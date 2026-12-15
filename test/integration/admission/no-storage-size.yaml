@@ -1,0 +1,13 @@
+# Refused: the kividb-operator needs a volume size.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: no-storage-size
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb

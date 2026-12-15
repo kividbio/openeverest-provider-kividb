@@ -6,14 +6,8 @@ $(LOCALBIN):
 # CONTAINER_TOOL defines the container tool to be used for building images.
 CONTAINER_TOOL ?= docker
 
-# OpenEverest branch to use for OpenEverest CRD installation.
-OPENEVEREST_BRANCH ?= main
-
 # Image URL to use for building/pushing image targets
 IMG ?= ghcr.io/kividbio/openeverest-provider-kividb:dev
-
-# Image URL for OpenEverest controller used in integration tests (must be pre-built).
-OPENEVEREST_CONTROLLER_IMG ?= ghcr.io/openeverest/openeverest-controller-dev:0.0.0
 
 # Split IMG into repository and tag for Helm values
 _IMG_REPO = $(firstword $(subst :, ,$(IMG)))
@@ -134,55 +128,60 @@ helm-template: helm-deps ## Render Helm chart templates locally (dry-run).
 
 ##@ Testing
 
-# Integration tests use chainsaw (https://kyverno.github.io/chainsaw/).
-# Install it locally with: go install github.com/kyverno/chainsaw@latest
-# Each suite is a directory under test/integration/ — see test/integration/README.md.
+# The end-to-end suites (test/integration, chainsaw) run against a real
+# cluster: OpenEverest, kividb-operator and the provider installed, engine
+# pods scheduled. test/integration/README.md describes them. On a kind
+# cluster, the whole run is:
+#
+#   make e2e-cluster-up docker-build e2e-load-image deploy-provider-e2e test-integration
+#
+# chainsaw: https://kyverno.github.io/chainsaw/ (go install github.com/kyverno/chainsaw@v0.2.15)
+
+E2E_CLUSTER ?= provider-kividb-e2e
+OPENEVEREST_VERSION ?= 2.0.0-alpha.1
+# Install kividb-operator with the chart (true) or use one already installed (false).
+OPERATOR_ENABLED ?= true
 
 .PHONY: test-integration
-test-integration: ## Run all integration tests against the current cluster.
+test-integration: ## Run all end-to-end suites against the current cluster.
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration
 
 .PHONY: test-integration-core
-test-integration-core: ## Run core integration tests.
+test-integration-core: ## Run the replicated lifecycle suite.
 	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/core
 
-.PHONY: load-image
-load-image: ## Import the provider image (IMG) into the k3d cluster.
-	k3d image import ${IMG} -c ${K3D_CLUSTER_NAME}
+.PHONY: test-integration-sharded
+test-integration-sharded: ## Run the sharded lifecycle suite.
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/sharded
 
-.PHONY: load-openeverest-controller-image
-load-openeverest-controller-image: ## Import the OpenEverest controller image into the k3d cluster.
-	k3d image import ${OPENEVEREST_CONTROLLER_IMG} -c ${K3D_CLUSTER_NAME}
+.PHONY: test-integration-admission
+test-integration-admission: ## Run the admission suite.
+	. ./test/vars.sh && chainsaw test --config ./test/integration/.chainsaw.yaml ./test/integration/admission
 
-.PHONY: install-crds
-install-crds: ## Install OpenEverest CRDs (and your operator's CRDs) into the cluster.
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/core.openeverest.io_providers.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/core.openeverest.io_instances.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/core.openeverest.io_instancepresets.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/monitoring.openeverest.io_monitoringclasses.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/monitoring.openeverest.io_monitoringdestinations.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/monitoring.openeverest.io_monitoringbindings.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/backup.openeverest.io_backupclasses.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/backup.openeverest.io_backups.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/backup.openeverest.io_restores.yaml
-	kubectl apply -f https://raw.githubusercontent.com/openeverest/openeverest/$(OPENEVEREST_BRANCH)/config/crd/bases/backup.openeverest.io_backupstorages.yaml
-	# TODO: install your operator's CRDs, e.g.:
-	# curl -fsSL https://raw.githubusercontent.com/<org>/<operator>/v$(OPERATOR_VERSION)/deploy/crd.yaml | kubectl apply --server-side -f -
+.PHONY: e2e-cluster-up
+e2e-cluster-up: ## Create a kind cluster with OpenEverest for the end-to-end suites.
+	kind create cluster --name $(E2E_CLUSTER) --config ./test/kind.yaml --wait 180s
+	helm repo add openeverest https://openeverest.github.io/helm-charts/ --force-update
+	helm upgrade --install everest-core openeverest/openeverest --version $(OPENEVEREST_VERSION) \
+		--namespace everest-system --create-namespace --set telemetry=false --wait --timeout 10m
 
-.PHONY: deploy-provider-ci
-deploy-provider-ci: helm-deps ## Deploy the provider via Helm for CI (IMG must already be imported into k3d).
-	# TODO: if your chart pulls dependencies from external repos, add them first:
-	# helm repo add <repo-name> <repo-url>
+.PHONY: e2e-cluster-down
+e2e-cluster-down: ## Delete the kind cluster of the end-to-end suites.
+	kind delete cluster --name $(E2E_CLUSTER)
+
+.PHONY: e2e-load-image
+e2e-load-image: ## Load the provider image (IMG) into the kind cluster.
+	kind load docker-image $(IMG) --name $(E2E_CLUSTER)
+
+.PHONY: deploy-provider-e2e
+deploy-provider-e2e: helm-deps ## Install the chart as the suites expect it (IMG already in the cluster).
 	helm upgrade --install provider-kividb $(CHART_DIR) \
-		--create-namespace \
-		--namespace provider-system \
+		--namespace everest-system \
 		--set image.repository=$(_IMG_REPO) \
 		--set image.tag=$(_IMG_TAG) \
 		--set image.pullPolicy=Never \
-		--wait --timeout 2m
-	# TODO: if your chart bundles the DB operator as a subchart, scale it to 0
-	# (e.g. --set operator.replicaCount=0) — integration tests simulate the
-	# operator by patching CR statuses directly.
+		--set operator.enabled=$(OPERATOR_ENABLED) \
+		--wait --timeout 5m
 
 ##@ Local Development Cluster
 

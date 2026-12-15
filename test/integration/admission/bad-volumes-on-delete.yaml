@@ -1,0 +1,17 @@
+# Refused: volumesOnDelete takes Retain or Delete (case-sensitive).
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: bad-volumes-on-delete
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  parameters:
+    volumesOnDelete: delete
+  components:
+    engine:
+      type: kividb
+      storage:
+        size: 1Gi

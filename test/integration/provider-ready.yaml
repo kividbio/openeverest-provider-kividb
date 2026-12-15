@@ -1,0 +1,15 @@
+# The provider must be deployed and ready before a suite runs: the chart
+# installed as release provider-kividb in everest-system (see the
+# deploy-provider-e2e Make target).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: provider-kividb
+  namespace: everest-system
+status:
+  readyReplicas: 1
+---
+apiVersion: core.openeverest.io/v1alpha1
+kind: Provider
+metadata:
+  name: kividb

@@ -1,0 +1,96 @@
+---
+# Lifecycle of a sharded Instance (KiviDB cluster mode) against the real
+# kividb-operator: create and readiness, the cluster-mode connection Secret,
+# SET/GET through a cluster client, shard count change with every key kept,
+# delete with volumesOnDelete: Delete removing the volumes of every shard.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: sharded
+spec:
+  description: Sharded Instance lifecycle (topology sharded).
+
+  catch:
+    - script:
+        content: kubectl -n $NAMESPACE get instance,kividbcluster,pods,pvc -o wide
+    - script:
+        content: kubectl -n $NAMESPACE get instance -o yaml
+    - script:
+        content: kubectl -n $NAMESPACE get kividbcluster -o yaml
+    - podLogs:
+        namespace: everest-system
+        selector: app.kubernetes.io/name=provider-kividb
+        tail: 100
+
+  steps:
+    - name: provider-deployed
+      try:
+        - assert:
+            file: ../provider-ready.yaml
+        - apply:
+            file: ../client.yaml
+
+    - name: sharded-create
+      try:
+        - apply:
+            file: 10-create-instance.yaml
+        - assert:
+            file: 10-assert.yaml
+        - script:
+            timeout: 20m
+            content: |
+              . ../lib.sh
+              wait_ready kvs 1200
+              expect_eq "$(member_pods kvs)" 4 "pods (2 shards x (master + 1 replica))"
+              kc wait --for=condition=Ready pod/cli --timeout=300s
+              S=$(conn_secret kvs)
+              expect_eq "$(secret_value "$S" host)" "kvs.$NAMESPACE.svc" "host (cluster seed)"
+              expect_eq "$(secret_value "$S" port)" 6380 port
+              expect_eq "$(secret_value "$S" clusterMode)" true clusterMode
+              expect_eq "$(secret_value "$S" shards)" 2 shards
+              INFO=$(rcli kvs CLUSTER INFO | tr -d '\r')
+              expect_match "$INFO" 'cluster_state:ok' cluster_state
+              expect_match "$INFO" 'cluster_slots_assigned:16384' "all slots assigned"
+              expect_match "$INFO" 'cluster_size:2' "2 masters serve slots"
+
+    - name: sharded-set-get
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              for i in $(seq 1 20); do
+                expect_eq "$(rcli kvs -c SET "key-$i" "value-$i")" OK "SET key-$i"
+              done
+              for i in 1 7 13 20; do
+                expect_eq "$(rcli kvs -c GET "key-$i")" "value-$i" "GET key-$i (slot $(rcli kvs CLUSTER KEYSLOT "key-$i"))"
+              done
+
+    - name: shard-count-change
+      try:
+        - script:
+            timeout: 25m
+            content: |
+              . ../lib.sh
+              kc patch instance kvs --type merge -p '{"spec":{"topology":{"parameters":{"shards":3}}}}'
+              wait_until 120 "KividbCluster spec.shards = 3" cluster_field_is kvs .spec.shards 3
+              wait_until 1200 "6 ready pods" pods_ready kvs 6
+              wait_ready kvs 1200
+              INFO=$(rcli kvs CLUSTER INFO | tr -d '\r')
+              expect_match "$INFO" 'cluster_state:ok' cluster_state
+              expect_match "$INFO" 'cluster_slots_assigned:16384' "all slots assigned"
+              expect_match "$INFO" 'cluster_size:3' "3 masters serve slots"
+              expect_eq "$(secret_value "$(conn_secret kvs)" shards)" 3 "shards in the connection Secret"
+              for i in $(seq 1 20); do
+                expect_eq "$(rcli kvs -c GET "key-$i")" "value-$i" "GET key-$i after the change"
+              done
+
+    - name: delete-removes-volumes
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              BEFORE=$(volumes kvs)
+              expect_eq "$(echo "$BEFORE" | wc -w | tr -d ' ')" 6 "volumes before the delete: $BEFORE"
+              delete_instance kvs
+              expect_eq "$(volumes kvs)" "" "volumes after the delete (volumesOnDelete: Delete)"

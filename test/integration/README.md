@@ -1,72 +1,57 @@
-# Integration tests
+# End-to-end suites
 
-Integration tests exercise the provider against a real Kubernetes cluster
-using [chainsaw](https://kyverno.github.io/chainsaw/). They apply OpenEverest
-`Instance` CRs, assert on the operator-native resources the provider produces,
-and verify status propagation back to the `Instance`.
+The suites run the provider against a real cluster with
+[chainsaw](https://kyverno.github.io/chainsaw/): OpenEverest, the provider
+chart and the real kividb-operator installed, engine pods scheduled and
+started. Nothing is simulated: the steps write and read data through the
+Services with the generated password.
 
-This directory is a **skeleton**: the `core/` suite ships with a single step
-that verifies the provider deployment is running, plus commented-out sample
-steps showing how to test the full Instance lifecycle. Flesh it out as you
-implement your provider. For a complete, real-world example see the
-[provider-percona-server-mongodb test suites](https://github.com/openeverest/provider-percona-server-mongodb/tree/main/test/integration).
+| Suite | Covers |
+|---|---|
+| `core` | replicated Instance: create and readiness, the operator resources it maps to, the connection Secret's contents, SET/GET through the master Service with the password (and NOAUTH without it, the URI, the replicas Service), replica scale 1 -> 2, version change 1.2.1 -> 1.2.2 with the data kept, delete with the volumes kept and the data picked up by a new Instance of the same name, delete with `volumesOnDelete: Delete` removing the volumes |
+| `sharded` | sharded Instance (cluster mode): create and readiness, the cluster-mode connection Secret, SET/GET of 20 keys through a cluster client, shard count 2 -> 3 with every key kept, delete with `volumesOnDelete: Delete` removing the volumes of all shards |
+| `admission` | the webhook's and schemas' refusals: over 24 pods, an unknown topology parameter, a bad `volumesOnDelete`, a name over 40 characters, no volume size; on an existing Instance, a topology change, a smaller volume and a bad `volumesOnDelete` |
 
 ## Layout
 
 ```
 test/
-  vars.sh                      # Pinned operator/engine versions (sourced by make)
+  vars.sh                 # versions the suites run against (sourced by make)
+  kind.yaml               # kind cluster for make e2e-cluster-up
   integration/
-    .chainsaw.yaml             # Shared chainsaw configuration (timeouts, reports)
-    core/                      # Core lifecycle suite (create/update/delete)
-      chainsaw-test.yaml       # Test definition: ordered steps
-      00-assert.yaml           # Step files, prefixed by execution order
-      ...
+    .chainsaw.yaml        # shared configuration: timeouts, one suite at a time
+    lib.sh                # shell helpers the script steps source
+    client.yaml           # redis-cli client pod
+    provider-ready.yaml   # assert: provider deployed in everest-system
+    core/  sharded/  admission/
+      chainsaw-test.yaml  # the steps
+      NN-*.yaml           # manifests and asserts, numbered by step
 ```
 
-Each suite is a directory containing one `chainsaw-test.yaml` plus the
-manifest/assert files its steps reference. Add more suites as sibling
-directories (e.g. `backup/`, `monitoring/`) and wire each one to its own
-`test-integration-<suite>` Make target and CI job.
+Each suite runs in its own namespace, which chainsaw creates and deletes.
+The script steps source `lib.sh` (`wait_ready`, `rcli`, `volumes`,
+`refused`, ...) and print one `ok:` line per check, so a run's log is its own
+evidence.
 
-## Conventions
+## Running
 
-- **Numbered step files** — the `NN-` prefix mirrors the step order in
-  `chainsaw-test.yaml`: `10-create-instance.yaml` applies a manifest,
-  `10-assert.yaml` asserts the expected outcome of that step.
-- **Simulate the operator** — deploy the provider with your DB operator
-  scaled to 0 (see `deploy-provider-ci` in the Makefile). Tests then patch the
-  operator-native CR status (`kubectl patch --subresource status`) to simulate
-  readiness. This keeps suites fast and deterministic: you are testing the
-  *provider's* translation and status logic, not the operator itself.
-- **Assert both directions** — after applying an `Instance`, assert the
-  operator-native CR spec the provider must produce; after patching the
-  operator CR status, assert the `Instance` reaches `phase: Running`.
-- **Collect diagnostics on failure** — use the `catch` block in
-  `chainsaw-test.yaml` to dump relevant resources and provider logs.
+Prerequisites: kind, kubectl, helm, docker and chainsaw v0.2.15
+(`go install github.com/kyverno/chainsaw@v0.2.15`). From the repository root:
 
-## Running locally
-
-Prerequisites: a running cluster with the OpenEverest CRDs, the OpenEverest
-controller, your operator's CRDs, and the provider deployed (see the
-`install-crds` and `deploy-provider-ci` Make targets), plus the
-[chainsaw CLI](https://kyverno.github.io/chainsaw/latest/quick-start/install/):
-
-```bash
-go install github.com/kyverno/chainsaw@latest
+```sh
+make e2e-cluster-up                       # kind + OpenEverest 2.0.0-alpha.1
+make docker-build e2e-load-image          # provider image into kind
+make deploy-provider-e2e                  # chart in everest-system, operator included
+make test-integration                     # all suites, or test-integration-<suite>
+make e2e-cluster-down
 ```
 
-Then:
+`make deploy-provider-e2e OPERATOR_ENABLED=false` installs the chart without
+the operator, for a cluster that already runs kividb-operator 0.7.1. The
+suites expect the chart as release `provider-kividb` in `everest-system`.
 
-```bash
-make test-integration        # all suites
-make test-integration-core   # just the core suite
-```
+## In CI
 
-## Running in CI
-
-`.github/workflows/ci.yaml` runs each suite as a separate job through the
-reusable `.github/workflows/integration-test.yaml` workflow, which provisions
-a k3d cluster, builds and deploys the provider and the OpenEverest controller,
-and invokes the corresponding Make target. To add a suite to CI, add a job to
-`ci.yaml` that passes the suite's `make_target`.
+`.github/workflows/ci.yaml` runs each suite as its own job through the
+reusable `.github/workflows/integration-test.yaml`, which does the steps
+above on the runner. It publishes nothing.

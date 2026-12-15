@@ -1,11 +1,13 @@
-# Sample Instance for the create-instance step.
+# A replicated Instance at the older engine version, so that the suite can
+# change the version later: a master and one replica.
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:
-  name: test-instance
+  name: kv
 spec:
   providerRef:
     name: kividb
+  version: "1.2.1"
   topology:
     type: replication
   components:
@@ -13,11 +15,8 @@ spec:
       type: kividb
       replicas: 1
       resources:
-        limits:
-          cpu: "1"
-          memory: 1Gi
         requests:
-          cpu: 500m
-          memory: 512Mi
+          cpu: 100m
+          memory: 256Mi
       storage:
-        size: 10Gi
+        size: 1Gi
