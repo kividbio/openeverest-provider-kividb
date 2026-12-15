@@ -355,9 +355,34 @@ spec:
   `enable-protected-configs`). Names must be lower-case directive names;
   values one line, at most 1024 characters; at most 64 settings.
 - Values are not checked against the engine: a misspelt name or a value
-  the engine rejects stops the first restarted pod from starting (see its
-  log), while the pods not yet restarted keep serving; correct or remove
-  the setting to continue.
+  the engine rejects stops the first restarted pod from starting (its log
+  says `unknown directive 'maxmemroy'`), while the pods not yet restarted,
+  the master included, keep serving. The Instance's status does not name
+  the cause; correct or remove the setting to continue.
+
+## Monitoring
+
+The provider takes part in OpenEverest monitoring as a source of metrics
+(`definition/monitoring.yaml`: component type `kividb`, `metrics:
+Exporter`). KiviDB has no OpenMetrics endpoint of its own; kividb-operator
+0.7.1 can run a redis_exporter sidecar in every pod (port `metrics`, 9121),
+and the provider turns it on while it is needed:
+
+- while a monitoring class bound to the Instance (through
+  `spec.monitoring.destinations`) requires metrics, or
+- while `spec.monitoring.sources.metrics.policy` is `Always`
+  (`examples/instance-monitoring.yaml`), for scraping it yourself.
+
+When the exporter is serving, its endpoint is published in the Instance's
+`status.monitoring.sources.metrics` (component `engine`, kind `kividb`, port
+`metrics`, path `/metrics`, the Instance's pod labels), which monitoring
+extensions turn into scrape configuration. Turning the exporter on or off
+restarts the pods one at a time.
+
+Not offered: `connection` sources (monitoring agents connecting over the
+Redis protocol with a monitor credential), class-requested pod
+annotations, and ProviderManaged integrations such as PMM. Monitoring
+classes that select on a component kind see `kividb`.
 
 ## What works
 
@@ -378,6 +403,7 @@ spec:
 | Backups | tested: on-demand and scheduled backups to S3 (replicated and sharded), a new replicated Instance seeded from a Backup, Backup deletion removing the archive: see "Backups and restore" |
 | Engine builds and TLS | tested: the `full` build with TLS on (rediss, the generated CA verified by the client, Lua), then TLS off and the `lua` build with the data kept: see "Engine variants and TLS" |
 | Engine configuration | tested: `maxmemory` and `maxmemory-policy` reach the engine through the Instance's KividbConfig, then removed again: see "Engine configuration" |
+| Monitoring | tested: with the metrics policy `Always` the operator's redis_exporter runs, its endpoint is published in `status.monitoring.sources` and answers `redis_up 1`; removed again: see "Monitoring" |
 | Exposure | tested: a replicated master as NodePort (read through a node's address) and LoadBalancer (annotations and source ranges on the Service), then back to ClusterIP: see "Exposure" |
 | kividb-operator | installed by the chart by default, or an existing one used (`operator.enabled=false`) |
 
@@ -386,9 +412,8 @@ spec:
 - Point-in-time recovery, restore into a running Instance, restore into a
   sharded Instance: kividb-operator 0.7.1 cannot do them (see "Backups and
   restore").
-- Monitoring: the operator offers `monitoring.enabled` (redis_exporter) and a
-  `ServiceMonitor`; the provider declares no monitoring support
-  (`definition/monitoring.yaml` is untouched).
+- Monitoring beyond metrics: connection sources, class-requested pod
+  annotations, ProviderManaged integrations (see "Monitoring").
 - External exposure of a sharded Instance: kividb-operator 0.7.1 makes its
   Services ClusterIP only (see "Exposure" for the manual way).
 - Scheduling policy, presets (`values.yaml` `presets` is empty).

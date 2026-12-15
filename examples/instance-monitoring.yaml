@@ -1,0 +1,28 @@
+# A replicated Instance that always runs the metrics exporter
+# (redis_exporter, port "metrics", 9121, path /metrics) and publishes it in
+# status.monitoring.sources:
+#
+#   kubectl get instance kv -o jsonpath='{.status.monitoring.sources.metrics}'
+#
+# With a monitoring destination instead, leave the policy at its default
+# (OnDemand): the exporter then runs while the destination's class needs it.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: kv
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  monitoring:
+    sources:
+      metrics:
+        policy: Always
+  components:
+    engine:
+      type: kividb
+      replicas: 1
+      storage:
+        size: 1Gi

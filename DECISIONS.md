@@ -182,10 +182,25 @@ KividbConfig.
   engine at start-up, not at admission.
 - **One KividbConfig per Instance** for settings and TLS.
 
+### Monitoring (2026-12-15)
+
+Built the way the SDK models it (`MonitoringSourcesProvider`,
+`RequiredSources`), as the Valkey provider does: `metrics: Exporter` for
+the `kividb` component type. The operator's redis_exporter sidecar runs
+while a bound class needs metrics or the metrics policy is `Always`, and
+its endpoint is published in `status.monitoring.sources`.
+
+- **Not declared:** `connection` (agents connecting over the Redis
+  protocol with a monitor credential: the provider has no monitor user),
+  `podMetadata` (class-requested pod annotations), and ProviderManaged
+  integrations such as PMM (none exists for KiviDB).
+- **Component kind** stays `kividb`; classes that filter on `redis` or
+  `valkey` dashboards will not match it. See "Still open".
+
 ## Still open
 
-- **Features not built:** monitoring (`definition/monitoring.yaml`, the operator's exporter and
-  ServiceMonitor), external exposure of a sharded Instance
+- **Features not built:** monitoring connection sources, pod annotations
+  and integrations; external exposure of a sharded Instance
   (the operator creates ClusterIP Services only).
 - **Hub submission:** third-party providers install from the OpenEverest Hub
   through an extension formula pointing at the OCI chart. Not submitted; the
@@ -205,6 +220,10 @@ KividbConfig.
 - **TLS certificate renewal:** generated certificates last 10 years and
   are not renewed; a renewal (or cert-manager integration) and a TLS-only
   mode (needs the operator to stop opening the plaintext port) are open.
+- **Monitoring component kind:** the `kividb` type's kind is `kividb`.
+  Monitoring classes match on it; whether KiviDB should present itself as
+  `redis` (its exporter's metrics are redis_exporter's) is a choice for
+  when classes for Redis-compatible engines exist.
 - **Operator version range:** each provider release is tested with one
   kividb-operator version (0.7.1 now); which range an existing operator may
   have with `operator.enabled=false` is not decided.

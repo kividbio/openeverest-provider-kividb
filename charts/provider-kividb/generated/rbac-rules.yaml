@@ -3,6 +3,12 @@
 - apiGroups:
     - ""
   resources:
+    - namespaces
+  verbs:
+    - get
+- apiGroups:
+    - ""
+  resources:
     - persistentvolumeclaims
   verbs:
     - delete
@@ -184,6 +190,22 @@
     - patch
     - update
     - watch
+- apiGroups:
+    - monitoring.openeverest.io
+  resources:
+    - monitoringbindings
+    - monitoringclasses
+    - monitoringdestinations
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
+    - monitoring.openeverest.io
+  resources:
+    - monitoringbindings/status
+  verbs:
+    - patch
 - apiGroups:
     - storage.k8s.io
   resources:

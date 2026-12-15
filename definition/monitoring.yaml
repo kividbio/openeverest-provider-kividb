@@ -37,3 +37,11 @@
 # componentTypes:
 #   mydb:
 #     metrics: None
+
+# KiviDB serves no OpenMetrics itself: kividb-operator runs a redis_exporter
+# sidecar (port "metrics", 9121) in every pod while a class bound to the
+# Instance requires metrics or spec.monitoring.sources.metrics.policy is
+# Always (internal/provider/monitoring.go).
+componentTypes:
+  kividb:
+    metrics: Exporter

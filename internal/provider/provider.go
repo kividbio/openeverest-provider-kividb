@@ -87,6 +87,10 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 	spec.BootstrapFromSnapshot = bootstrap
+	// The redis_exporter sidecar runs while monitoring asks for metrics.
+	if spec.Monitoring.Enabled, err = exporterRequired(c); err != nil {
+		return err
+	}
 	if err := ensureTLSSecret(c); err != nil {
 		return err
 	}

@@ -381,6 +381,30 @@ spec:
               wait_until 300 "every pod runs the new template" pods_updated kv
               wait_ready kv
 
+    - name: monitoring-metrics
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              # With the metrics policy Always the exporter runs without any
+              # monitoring destination, and its endpoint is published in
+              # status.monitoring.sources for monitoring extensions.
+              kc patch instance kv --type merge -p '{"spec":{"monitoring":{"sources":{"metrics":{"policy":"Always"}}}}}'
+              wait_until 120 "the operator runs the exporter" cluster_field_is kv .spec.monitoring.enabled true
+              wait_until 300 "the metrics endpoint is published" field_is instance kv '.status.monitoring.sources.metrics[0].port' metrics
+              expect_eq "$(kc get instance kv -o jsonpath='{.status.monitoring.sources.metrics[0].component} {.status.monitoring.sources.metrics[0].kind} {.status.monitoring.sources.metrics[0].path}')" \
+                "engine kividb /metrics" "published endpoint"
+              wait_until 300 "every pod runs the new template" pods_updated kv
+              wait_ready kv
+              IP=$(kc get pod kv-0 -o jsonpath='{.status.podIP}')
+              expect_eq "$(kc exec s3cli -- curl -sS "http://$IP:9121/metrics" | grep '^redis_up ')" "redis_up 1" "redis_exporter on kv-0 reaches the engine"
+              kc patch instance kv --type json -p '[{"op":"remove","path":"/spec/monitoring"}]'
+              wait_until 120 "the exporter is turned off" cluster_field_is kv .spec.monitoring.enabled ""
+              wait_until 300 "the endpoint is withdrawn" field_is instance kv '.status.monitoring.sources.metrics[0].port' ""
+              wait_until 300 "every pod runs the new template" pods_updated kv
+              wait_ready kv
+
     - name: delete-keeps-volumes
       try:
         - script:
