@@ -88,5 +88,9 @@ offered, `internal/provider/` implements `Validate` / `Sync` / `Status` /
 
 ## Open decisions for the maintainer
 
-See [DECISIONS.md](DECISIONS.md): licence, repository name and owner, where it
-is published, image registry, what happens to the volumes on delete.
+See [DECISIONS.md](DECISIONS.md): where it is published, image registry, what
+happens to the volumes on delete.
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE).

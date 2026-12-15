@@ -1,22 +1,15 @@
 # Decisions left to the maintainer
 
-## Licence (deliberately not chosen)
+## Licence: Apache-2.0 (decided 2026-12-15)
 
-There is no LICENSE file: the scaffold's Apache-2.0 LICENSE was left out on
-purpose. The scaffold also mentions Apache-2.0 in two places that must change
-with the decision: the licence badge/section in the template README (already
-replaced) and the image label `org.opencontainers.image.licenses=Apache-2.0` in
-`.github/workflows/build.yaml`. The Hub formula (see below) requires an SPDX id.
+The repository is under the Apache License 2.0 (see `LICENSE`), the same as
+OpenEverest, its other providers and kividb-operator. The image label
+`org.opencontainers.image.licenses=Apache-2.0` in `.github/workflows/build.yaml`
+matches. KiviDB itself is AGPLv3; this provider does not link to it.
 
-Facts for the decision:
-- KiviDB itself is AGPLv3; kividb-operator is Apache-2.0 (its LICENSE).
-- Every OpenEverest provider checked (provider-valkey, provider-example) and
-  the OpenEverest core are Apache-2.0. This provider imports kividb-operator's
-  API types (Apache-2.0) and the OpenEverest runtime (Apache-2.0).
-- Upstream OpenEverest contributions need a DCO sign-off (`git commit -s`) and
-  are under the project's licence (Apache-2.0).
+## Module path, repository name, visibility (decided 2026-12-15)
 
-## Module path, repository name, visibility
+The repository is `github.com/kividbio/openeverest-provider-kividb`, private for now.
 
 Placeholders used: Go module `github.com/kividbio/openeverest-provider-kividb`,
 chart/image/project name `provider-kividb`, provider name `kividb`. The SDK
