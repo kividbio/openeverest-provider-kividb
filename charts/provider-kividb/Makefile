@@ -1,8 +1,8 @@
 HELM ?= helm
 
 # values to override
-IMAGE_PREFIX ?= ghcr.io/openeverest
-PROVIDER_IMAGE_NAME ?= provider-kividb
+IMAGE_PREFIX ?= ghcr.io/kividbio
+PROVIDER_IMAGE_NAME ?= openeverest-provider-kividb
 VERSION ?= 0.1.0
 CHART_VERSION ?= $(VERSION)
 

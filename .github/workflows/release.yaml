@@ -1,6 +1,9 @@
 ---
-# Publishes the provider Helm chart and creates the GitHub release after the
-# provider image for a tag has been built and pushed by build.yaml.
+# Publishes the provider Helm chart as
+# oci://ghcr.io/kividbio/openeverest-provider-kividb-chart and creates the
+# GitHub release after the provider image for a version tag has been built and
+# pushed by build.yaml (which runs on version tags only). Nothing here runs on
+# a push to a branch or on a pull request.
 #
 # Runs on `workflow_run` (not on the tag push itself) so the chart is only
 # published once the image it points at actually exists in the registry.
@@ -17,6 +20,10 @@ permissions:
 env:
   REGISTRY: ghcr.io
   CHART_DIR: charts/provider-kividb
+  # helm push appends the chart name (openeverest-provider-kividb-chart).
+  CHART_OCI: oci://ghcr.io/kividbio
+  CHART_NAME: openeverest-provider-kividb-chart
+  IMAGE: ghcr.io/kividbio/openeverest-provider-kividb
 
 jobs:
   release:
@@ -63,7 +70,7 @@ jobs:
         uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0
 
       - name: Stamp chart version and image
-        run: make -C "$CHART_DIR" release VERSION="$VERSION" IMAGE_PREFIX="$REGISTRY/${{ github.repository_owner }}"
+        run: make -C "$CHART_DIR" release VERSION="$VERSION" IMAGE_PREFIX="$REGISTRY/kividbio"
 
       - name: Build chart dependencies
         run: helm dependency build "$CHART_DIR"
@@ -79,24 +86,23 @@ jobs:
             "$REGISTRY" \
             --username "${{ github.actor }}" \
             --password-stdin
-          helm push release-artifacts/provider-kividb-*.tgz \
-            "oci://${REGISTRY}/${{ github.repository_owner }}/charts"
+          helm push release-artifacts/${CHART_NAME}-*.tgz "$CHART_OCI"
 
       - name: Generate install notes
         run: |
           cat > release-artifacts/notes.md <<EOF
-          ## provider-kividb v${VERSION}
+          ## openeverest-provider-kividb v${VERSION}
 
           ### Image
           \`\`\`
-          ${REGISTRY}/${{ github.repository_owner }}/provider-kividb:${VERSION}
+          ${IMAGE}:${VERSION}
           \`\`\`
           Platforms: \`linux/amd64\`, \`linux/arm64\`
 
           ### Install with Helm
           \`\`\`bash
           helm install provider-kividb \\
-            oci://${REGISTRY}/${{ github.repository_owner }}/charts/provider-kividb \\
+            ${CHART_OCI}/${CHART_NAME} \\
             --version ${VERSION} -n everest-system
           \`\`\`
           EOF
@@ -110,5 +116,5 @@ jobs:
           append_body: true
           generate_release_notes: true
           prerelease: ${{ contains(steps.version.outputs.version, '-') }}
-          files: release-artifacts/provider-kividb-*.tgz
+          files: release-artifacts/openeverest-provider-kividb-chart-*.tgz
           fail_on_unmatched_files: true

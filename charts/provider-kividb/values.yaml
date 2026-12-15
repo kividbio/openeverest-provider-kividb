@@ -5,7 +5,7 @@ replicaCount: 1
 
 image:
   # -- Container image repository
-  repository: ghcr.io/openeverest/provider-kividb
+  repository: ghcr.io/kividbio/openeverest-provider-kividb
   # -- Image pull policy
   pullPolicy: IfNotPresent
   # -- Overrides the image tag whose default is the chart appVersion

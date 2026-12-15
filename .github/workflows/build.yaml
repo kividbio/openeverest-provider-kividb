@@ -1,7 +1,9 @@
 ---
-# Builds and pushes the provider container image to GHCR.
+# Builds and pushes the provider container image
+# ghcr.io/kividbio/openeverest-provider-kividb. Runs ONLY on a version tag:
+# nothing is published on a push to a branch or on a pull request (ci.yaml
+# builds and tests those without pushing).
 #
-#   - Push to main        -> 0.0.0-<short-sha> and :latest
 #   - Tag vX.Y.Z          -> :X.Y.Z and :latest
 #   - Tag vX.Y.Z-<suffix> -> :X.Y.Z-<suffix>  (pre-release; no :latest)
 #
@@ -10,15 +12,8 @@ name: Build provider image
 
 on:
   push:
-    branches: [main]
     tags:
       - "v*.*.*"
-  workflow_dispatch:
-    inputs:
-      branch:
-        required: false
-        default: main
-        description: "Branch to checkout (manual dev build)"
 
 permissions:
   contents: read
@@ -26,7 +21,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/provider-kividb
+  IMAGE_NAME: kividbio/openeverest-provider-kividb
 
 jobs:
   prepare:
@@ -49,8 +44,8 @@ jobs:
             fi
             echo "is_tag=true" >> "$GITHUB_OUTPUT"
           else
-            VERSION="0.0.0-$(echo "${{ github.sha }}" | cut -c1-7)"
-            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+            echo "Not a tag ($GITHUB_REF): this workflow publishes only on a version tag."
+            exit 1
           fi
           case "$VERSION" in
             *-*) echo "is_stable=false" >> "$GITHUB_OUTPUT" ;;
@@ -87,7 +82,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
         with:
-          ref: ${{ inputs.branch || github.ref_name }}
+          ref: ${{ github.ref_name }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
@@ -109,7 +104,7 @@ jobs:
             type=raw,value=latest-${{ matrix.arch }},enable=${{ env.IS_STABLE == 'true' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.description=OpenEverest provider-kividb
+            org.opencontainers.image.description=KiviDB provider for OpenEverest
             org.opencontainers.image.licenses=Apache-2.0
 
       - name: Build and push image

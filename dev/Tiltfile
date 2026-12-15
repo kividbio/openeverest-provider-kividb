@@ -154,7 +154,7 @@ local_resource(
 # ===========================
 # Provider: image (live update)
 # ===========================
-provider_image = 'ghcr.io/openeverest/provider-kividb:tilt-dev'
+provider_image = 'ghcr.io/kividbio/openeverest-provider-kividb:tilt-dev'
 docker_build_with_restart(
     provider_image,
     # bin/ is the context, not the repository root: the dev image needs exactly

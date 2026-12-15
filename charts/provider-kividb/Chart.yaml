@@ -1,20 +1,33 @@
 apiVersion: v2
-name: provider-kividb
-description: A Helm chart for deploying the OpenEverest provider-kividb provider
+# "openeverest-provider-kividb-chart", not "openeverest-provider-kividb":
+# helm push appends the chart name to the OCI path, and
+# ghcr.io/kividbio/openeverest-provider-kividb is the container image. The
+# chart is published as oci://ghcr.io/kividbio/openeverest-provider-kividb-chart,
+# the same scheme as oci://ghcr.io/kividbio/kividb-operator-chart. The name
+# does not reach deployed objects: their names and labels come from the
+# literal "provider-kividb" in templates/_helpers.tpl.
+name: openeverest-provider-kividb-chart
+description: |
+  KiviDB provider for OpenEverest: runs KiviDB, a Redis-compatible database,
+  as OpenEverest Instances through kividb-operator.
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
 keywords:
   - openeverest
   - provider
+  - kividb
+  - redis
   - database
-home: https://github.com/openeverest/provider-kividb
+home: https://github.com/kividbio/openeverest-provider-kividb
 sources:
-  - https://github.com/openeverest/provider-kividb
+  - https://github.com/kividbio/openeverest-provider-kividb
+  - https://github.com/kividbio/kividb-operator
+  - https://github.com/kividbio/kividb
 maintainers:
-  - name: OpenEverest Contributors
-# TODO: If your provider depends on an operator Helm chart, add it here.
-# dependencies:
-#   - name: my-operator
-#     version: "1.0.0"
-#     repository: https://example.com/helm-charts/
+  - name: kividbio
+    url: https://github.com/kividbio
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/category: database

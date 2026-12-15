@@ -1,8 +1,10 @@
 {{/*
-Expand the name of the chart.
+Base name. A literal, not .Chart.Name: the chart is named
+"openeverest-provider-kividb-chart" for its OCI path (see Chart.yaml), and that
+must not change the names and labels of the deployed objects.
 */}}
 {{- define "provider-kividb.name" -}}
-{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- default "provider-kividb" .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
@@ -14,7 +16,7 @@ If release name contains chart name it will be used as a full name.
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
-{{- $name := default .Chart.Name .Values.nameOverride }}
+{{- $name := include "provider-kividb.name" . }}
 {{- if contains $name .Release.Name }}
 {{- .Release.Name | trunc 63 | trimSuffix "-" }}
 {{- else }}
