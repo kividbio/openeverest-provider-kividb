@@ -1,4 +1,8 @@
 ---
+# Lint, build, unit tests, generated files, chart lint and the end-to-end
+# suites on pull requests and pushes to main. Builds and tests only: no image,
+# chart or release is published here (build.yaml and release.yaml do that, on
+# version tags only).
 name: CI
 
 on:
@@ -89,12 +93,13 @@ jobs:
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
 
       - name: Lint Helm chart
-        run: helm lint charts/provider-kividb
+        run: |
+          helm dependency build charts/provider-kividb
+          helm lint charts/provider-kividb
 
-  # Each integration suite runs as a separate job through the reusable
-  # integration-test.yaml workflow. To add a suite, create a directory under
-  # test/integration/, add a matching test-integration-<suite> Make target,
-  # and copy this job with the new make_target.
+  # Each end-to-end suite runs as a separate job through the reusable
+  # integration-test.yaml workflow (kind, OpenEverest, the real
+  # kividb-operator). Nothing is published from this workflow.
   test-integration-core:
     name: Integration / core
     needs: [lint, build, verify]
@@ -102,4 +107,19 @@ jobs:
     with:
       make_target: test-integration-core
       suite: core
-    secrets: inherit
+
+  test-integration-sharded:
+    name: Integration / sharded
+    needs: [lint, build, verify]
+    uses: ./.github/workflows/integration-test.yaml
+    with:
+      make_target: test-integration-sharded
+      suite: sharded
+
+  test-integration-admission:
+    name: Integration / admission
+    needs: [lint, build, verify]
+    uses: ./.github/workflows/integration-test.yaml
+    with:
+      make_target: test-integration-admission
+      suite: admission

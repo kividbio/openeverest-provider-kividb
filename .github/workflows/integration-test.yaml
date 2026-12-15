@@ -1,19 +1,14 @@
 ---
-# Reusable workflow — run one chainsaw integration test suite inside a k3d
-# cluster. Called by ci.yaml; not triggered directly.
+# Reusable workflow: run one end-to-end suite (test/integration/<suite>) on a
+# kind cluster. Called by ci.yaml; not triggered directly. Publishes nothing:
+# the provider image is built on the runner and loaded into kind.
 #
 # The pipeline:
-#   1. Creates a k3d cluster
-#   2. Builds the provider image and imports it into the cluster
-#   3. Builds the OpenEverest controller from source and imports it
-#   4. Installs the OpenEverest CRDs (and your operator's CRDs — see the
-#      install-crds Make target)
-#   5. Deploys the provider via Helm and the OpenEverest controller
-#   6. Runs the requested chainsaw suite
-#
-# NOTE: while OpenEverest v2 has no published images, the controller is built
-# from source. Once images are published this can be simplified to a single
-# `helm upgrade --install` of the released chart.
+#   1. Creates a kind cluster and installs OpenEverest from its released chart
+#   2. Builds the provider image and loads it into the cluster
+#   3. Installs the provider chart, which installs kividb-operator
+#      (operator.enabled=true)
+#   4. Runs the requested chainsaw suite against the real operator
 name: Integration test
 
 on:
@@ -33,73 +28,40 @@ permissions:
 
 env:
   IMG: provider-kividb:ci
-  # Branch of openeverest/openeverest to build the platform from.
-  OPENEVEREST_BRANCH: main
 
 jobs:
   run:
     name: ${{ inputs.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Checkout OpenEverest
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: openeverest/openeverest
-          ref: ${{ env.OPENEVEREST_BRANCH }}
-          path: _openeverest
-
       - name: Install Kubernetes tooling
         uses: ./.github/actions/setup-k8s-tools
         with:
-          install-k3d: 'true'
           install-chainsaw: 'true'
 
-      - name: Create k3d cluster
-        run: |
-          sudo modprobe br_netfilter
-          make k3d-cluster-up
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+
+      - name: Tool versions
+        run: kind version && kubectl version --client && helm version && chainsaw version
+
+      - name: Create kind cluster with OpenEverest
+        run: make e2e-cluster-up
 
       - name: Build provider image
         run: make docker-build
 
-      - name: Import image into k3d
-        run: make load-image
+      - name: Load image into kind
+        run: make e2e-load-image
 
-      - name: Build OpenEverest controller
-        working-directory: _openeverest
-        run: make build-controller
-
-      - name: Build OpenEverest controller Docker image
-        working-directory: _openeverest
-        run: make docker-build-controller
-
-      - name: Import OpenEverest controller image into k3d
-        run: make load-openeverest-controller-image
-
-      - name: Install CRDs
-        run: make install-crds
-        env:
-          OPENEVEREST_BRANCH: ${{ env.OPENEVEREST_BRANCH }}
-
-      - name: Deploy provider
-        run: make deploy-provider-ci
-
-      - name: Deploy OpenEverest controller
-        working-directory: _openeverest
-        run: make deploy-test-controller
-
-      - name: Wait for OpenEverest deployment to be ready
-        working-directory: _openeverest
-        run: make wait-test-controller
+      - name: Deploy provider (and kividb-operator)
+        run: make deploy-provider-e2e
 
       - name: Run ${{ inputs.make_target }}
         run: make ${{ inputs.make_target }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload chainsaw report on failure
         if: failure()
