@@ -22,6 +22,10 @@ func TestValidate(t *testing.T) {
 		{fixture: "testdata/validate/minimal.yaml"},
 		{fixture: "testdata/validate/sharded.yaml"},
 		{
+			fixture: "testdata/validate/zero-replicas.yaml",
+			want:    []string{"spec.components[engine].replicas"},
+		},
+		{
 			fixture: "testdata/validate/sharded-too-many-pods.yaml",
 			want:    []string{"spec.components[engine].replicas"},
 		},

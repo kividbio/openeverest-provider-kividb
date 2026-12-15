@@ -1,0 +1,16 @@
+# A replica count of 0 is refused: kividb-operator 0.7.1 would run 2.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example
+spec:
+  providerRef:
+    name: kividb
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      replicas: 0
+      storage:
+        size: 10Gi

@@ -7,10 +7,13 @@ the provider turns an OpenEverest `Instance` into the operator's `KividbCluster`
 and reports the operator's status back. Its Helm chart installs kividb-operator
 too, unless told to use one already in the cluster.
 
-**Status: first slice, built and tested end to end on a kind cluster** with
+**Status: alpha, built and tested end to end on a kind cluster** with
 OpenEverest 2.0.0-alpha.1, kividb-operator 0.7.1 and the KiviDB 1.2.2 / 1.2.1
-engine images (2026-12-15). Alpha software on both sides: expect changes.
-Nothing has been published yet: no image, chart or release.
+engine images (2026-12-15): replicated and sharded clusters, backups and
+restore, engine variants and TLS, exposure, volume growth, engine settings
+and metrics. Alpha software on both sides: expect changes. No image, chart
+or release is published yet; until the first release, install from a clone
+of this repository ([From a checkout](#from-a-checkout)).
 
 ## Where it is published
 
@@ -40,8 +43,9 @@ main branch are not part of it.
 
 ## Install
 
-OpenEverest 2.0.0-alpha.1 must be installed first. Once the chart is
-published:
+OpenEverest 2.0.0-alpha.1 must be installed first. From the first release
+(`v0.1.0`) on, the chart installs from the registry; before it, use the chart
+in a clone as [From a checkout](#from-a-checkout) shows:
 
 ```sh
 helm install provider-kividb oci://ghcr.io/kividbio/openeverest-provider-kividb-chart \
@@ -390,7 +394,7 @@ classes that select on a component kind see `kividb`.
 |---|---|
 | Replicated cluster (topology `replication`): one master and N replicas | tested |
 | Sharded cluster (topology `sharded`, KiviDB cluster mode): `spec.topology.parameters.shards` shards of a master and N replicas | tested (2 shards x 2 pods, then 3) |
-| Scale replicas | tested: `engine.replicas` maps to the operator's `spec.replicas` |
+| Scale replicas | tested: `engine.replicas` maps to the operator's `spec.replicas`; at least 1 (kividb-operator 0.7.1 runs its default of 2 when given 0, so 0 is refused) |
 | Change the shard count | tested: 2 -> 3 shards, the operator moves the slots, every key stays readable |
 | Change the version | tested: `spec.version` 1.2.1 -> 1.2.2 rolls the pods, data kept |
 | Delete | tested, with the volumes kept (and picked up by a new Instance of the same name) and with them removed: see "Volumes on delete" |

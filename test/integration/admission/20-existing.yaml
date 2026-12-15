@@ -13,6 +13,6 @@ spec:
   components:
     engine:
       type: kividb
-      replicas: 0
+      replicas: 1
       storage:
         size: 1Gi
