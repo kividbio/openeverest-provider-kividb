@@ -218,26 +218,34 @@ func serial() *big.Int {
 // engineConfigName is the KividbConfig of the instance.
 func engineConfigName(instance string) string { return instance }
 
-// engineConfigSpec is the KividbConfig the Instance needs, or nil when the
-// operator's defaults do. The TLS listener serves the certificate without
-// asking clients for one: no CA is handed to the engine (caKey empty), so
-// it does not verify client certificates.
+// engineConfigSpec is the KividbConfig the Instance needs (its engine
+// settings and TLS), or nil when the operator's defaults do. The TLS
+// listener serves the certificate without asking clients for one: no CA is
+// handed to the engine (caKey empty), so it does not verify client
+// certificates.
 func engineConfigSpec(in *corev1alpha1.Instance) *kividbv1alpha1.KividbConfigSpec {
+	directives := engineParameters(in).Configuration
 	t := tlsOf(in)
-	if t == nil {
+	if t == nil && len(directives) == 0 {
 		return nil
 	}
-	return &kividbv1alpha1.KividbConfigSpec{
-		TLS: &kividbv1alpha1.KividbTLSSpec{
-			Enabled: true,
-			Port:    tlsPort,
-			CertSecretRef: kividbv1alpha1.TLSSecretRef{
-				Name:    certificateSecret(in.Name, t),
-				CertKey: tlsCertKey,
-				KeyKey:  tlsKeyKey,
-			},
+	spec := &kividbv1alpha1.KividbConfigSpec{}
+	if len(directives) > 0 {
+		spec.Directives = directives
+	}
+	if t == nil {
+		return spec
+	}
+	spec.TLS = &kividbv1alpha1.KividbTLSSpec{
+		Enabled: true,
+		Port:    tlsPort,
+		CertSecretRef: kividbv1alpha1.TLSSecretRef{
+			Name:    certificateSecret(in.Name, t),
+			CertKey: tlsCertKey,
+			KeyKey:  tlsKeyKey,
 		},
 	}
+	return spec
 }
 
 // reconcileEngineConfig applies the KividbConfig and returns the reference
@@ -246,7 +254,8 @@ func reconcileEngineConfig(c *controller.Context) (*corev1.LocalObjectReference,
 	spec := engineConfigSpec(c.Instance())
 	name := engineConfigName(c.Name())
 	if spec == nil {
-		// Delete a config left from before (TLS turned off). The check reads
+		// Delete a config left from before (TLS turned off, settings
+		// removed). The check reads
 		// the cache, so an Instance that never had one costs no API call.
 		existing := &kividbv1alpha1.KividbConfig{}
 		found, err := c.Exists(existing, name)

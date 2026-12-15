@@ -298,3 +298,9 @@ cond_is() {
 cond_message() {
   kc get instance "$1" -o jsonpath="{.status.conditions[?(@.type==\"$2\")].message}"
 }
+
+# config_is <instance> <setting> <value>: CONFIG GET on the master answers
+# the value.
+config_is() {
+  [ "$(rcli "$1" CONFIG GET "$2" 2>/dev/null | tail -1)" = "$3" ]
+}

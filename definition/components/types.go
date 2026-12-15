@@ -19,6 +19,15 @@ type KividbParameters struct {
 	// +default="standard"
 	// +optional
 	Variant Variant `json:"variant,omitempty"`
+
+	// Configuration holds engine settings: kividb.conf directive names and
+	// their values, such as maxmemory or maxmemory-policy. Changing them
+	// restarts the pods one at a time. Settings the operator or the provider
+	// manage (port, replication, passwords, TLS, cluster mode, files) are
+	// refused with the reason.
+	// +kubebuilder:validation:MaxProperties=64
+	// +optional
+	Configuration map[string]string `json:"configuration,omitempty"`
 }
 
 // Variant is a build of the KiviDB engine image.

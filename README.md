@@ -325,6 +325,40 @@ driver supports it.
   created with and are grown the same way.
 - Sharded Instances: every shard's claims are grown.
 
+## Engine configuration
+
+Engine settings (kividb.conf directives) go in the engine parameter
+`configuration` (`examples/instance-config.yaml`):
+
+```yaml
+spec:
+  components:
+    engine:
+      parameters:
+        configuration:
+          maxmemory: 100mb
+          maxmemory-policy: allkeys-lru
+          notify-keyspace-events: Ex
+```
+
+- The provider writes them into the Instance's `KividbConfig` (named after
+  the Instance, shared with TLS); kividb-operator 0.7.1 renders them into
+  kividb.conf and restarts the pods one at a time, with a switchover for
+  the master. Removing `configuration` restores the defaults the same way.
+- Refused at admission, with the reason: settings the operator or the
+  provider own (`port`, `bind`, `protected-mode`, `replicaof`, `dir`,
+  `dbfilename`, the AOF file names, `logfile`, `daemonize`, ...), passwords
+  and users (`requirepass`, `masterauth`, `aclfile`, `user`), TLS (`tls-*`:
+  use `spec.parameters.tls`), cluster mode (`cluster-*`), and settings that
+  load code or hide commands (`loadmodule`, `include`, `rename-command`,
+  `enable-debug-command`, `enable-module-command`,
+  `enable-protected-configs`). Names must be lower-case directive names;
+  values one line, at most 1024 characters; at most 64 settings.
+- Values are not checked against the engine: a misspelt name or a value
+  the engine rejects stops the first restarted pod from starting (see its
+  log), while the pods not yet restarted keep serving; correct or remove
+  the setting to continue.
+
 ## What works
 
 | Capability | State |
@@ -340,9 +374,10 @@ driver supports it.
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
 | Status | maps the operator's phase, `Ready` condition, pod roles, `cluster_state` and slot moves to availability and convergence; pods are counted into `status.components` |
-| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules, TLS on a build without it or on a sharded Instance, a sharded Instance outside ClusterIP, load-balancer source ranges on another Service type; the published schemas refuse unknown parameters and values |
+| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules, TLS on a build without it or on a sharded Instance, a sharded Instance outside ClusterIP, load-balancer source ranges on another Service type, engine settings the operator or provider own; the published schemas refuse unknown parameters and values |
 | Backups | tested: on-demand and scheduled backups to S3 (replicated and sharded), a new replicated Instance seeded from a Backup, Backup deletion removing the archive: see "Backups and restore" |
 | Engine builds and TLS | tested: the `full` build with TLS on (rediss, the generated CA verified by the client, Lua), then TLS off and the `lua` build with the data kept: see "Engine variants and TLS" |
+| Engine configuration | tested: `maxmemory` and `maxmemory-policy` reach the engine through the Instance's KividbConfig, then removed again: see "Engine configuration" |
 | Exposure | tested: a replicated master as NodePort (read through a node's address) and LoadBalancer (annotations and source ranges on the Service), then back to ClusterIP: see "Exposure" |
 | kividb-operator | installed by the chart by default, or an existing one used (`operator.enabled=false`) |
 
@@ -356,8 +391,7 @@ driver supports it.
   (`definition/monitoring.yaml` is untouched).
 - External exposure of a sharded Instance: kividb-operator 0.7.1 makes its
   Services ClusterIP only (see "Exposure" for the manual way).
-- Scheduling policy, custom engine config (`KividbConfig`), presets
-  (`values.yaml` `presets` is empty).
+- Scheduling policy, presets (`values.yaml` `presets` is empty).
 
 ## Testing
 

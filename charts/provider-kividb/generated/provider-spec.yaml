@@ -19,6 +19,17 @@ spec:
             KividbParameters are the engine component's parameters
             (spec.components.engine.parameters).
           properties:
+            configuration:
+              additionalProperties:
+                type: string
+              description: |-
+                Configuration holds engine settings: kividb.conf directive names and
+                their values, such as maxmemory or maxmemory-policy. Changing them
+                restarts the pods one at a time. Settings the operator or the provider
+                manage (port, replication, passwords, TLS, cluster mode, files) are
+                refused with the reason.
+              maxProperties: 64
+              type: object
             variant:
               default: standard
               description: |-

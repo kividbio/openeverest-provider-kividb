@@ -169,6 +169,19 @@ patches the claims itself.
   start at the original size and are grown the same way, rather than
   recreating the StatefulSet with a new template.
 
+### Engine configuration (2026-12-15)
+
+OpenEverest has no configuration model of its own in v2.0.0-alpha.1; the
+engine component's `parameters` are the place for engine-specific
+settings, so `configuration` is a map there, written into the Instance's
+KividbConfig.
+
+- **Deny list, not allow list:** KiviDB has many directives and versions
+  add more; the provider refuses what the operator or provider own and
+  what loads code, and passes the rest. A misspelt name is caught by the
+  engine at start-up, not at admission.
+- **One KividbConfig per Instance** for settings and TLS.
+
 ## Still open
 
 - **Features not built:** monitoring (`definition/monitoring.yaml`, the operator's exporter and

@@ -360,6 +360,27 @@ spec:
               kc patch instance kvr --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
               delete_instance kvr
 
+    - name: engine-configuration
+      try:
+        - script:
+            timeout: 15m
+            content: |
+              . ../lib.sh
+              kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"parameters":{"configuration":{"maxmemory":"100mb","maxmemory-policy":"allkeys-lru"}}}}}}'
+              wait_until 120 "KividbConfig kv has the settings" field_is kividbconfig kv .spec.directives.maxmemory 100mb
+              expect_eq "$(kc get kividbcluster kv -o jsonpath='{.spec.configRef.name}')" kv "configRef"
+              wait_until 300 "the master runs with maxmemory-policy allkeys-lru" config_is kv maxmemory-policy allkeys-lru
+              wait_until 300 "every pod runs the new template" pods_updated kv
+              wait_ready kv
+              expect_eq "$(rcli kv CONFIG GET maxmemory | tail -1)" 104857600 "maxmemory on the master"
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "data kept"
+              patch_refused kv '{"spec":{"components":{"engine":{"parameters":{"configuration":{"requirepass":"x"}}}}}}' 'requirepass cannot be set here'
+              kc patch instance kv --type json -p '[{"op":"remove","path":"/spec/components/engine/parameters/configuration"}]'
+              wait_until 120 "KividbConfig kv deleted" absent kividbconfig kv
+              wait_until 300 "the master is back to maxmemory 0" config_is kv maxmemory 0
+              wait_until 300 "every pod runs the new template" pods_updated kv
+              wait_ready kv
+
     - name: delete-keeps-volumes
       try:
         - script:

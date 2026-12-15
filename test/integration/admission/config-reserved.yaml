@@ -1,0 +1,19 @@
+# An engine setting the provider manages: the password.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: conf-pass
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      parameters:
+        configuration:
+          requirepass: hunter2
+      storage:
+        size: 1Gi

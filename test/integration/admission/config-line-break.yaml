@@ -1,0 +1,19 @@
+# A value with a line break would add a line of its own to kividb.conf.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: conf-break
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      parameters:
+        configuration:
+          maxmemory: "100mb\nport 7000"
+      storage:
+        size: 1Gi

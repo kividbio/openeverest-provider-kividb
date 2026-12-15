@@ -50,6 +50,15 @@ spec:
               refused sharded-loadbalancer.yaml 'serviceType.*reachable inside the Kubernetes cluster only'
               refused nodeport-source-ranges.yaml 'sourceRanges.*LoadBalancer only'
 
+    - name: configuration-refusals
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              refused config-reserved.yaml 'configuration\[requirepass\].*users and passwords are managed by the provider'
+              refused config-tls.yaml 'configuration\[tls-port\].*spec.parameters.tls'
+              refused config-line-break.yaml 'configuration\[maxmemory\].*no line breaks'
+
     - name: backup-refusals
       try:
         - apply:
