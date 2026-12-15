@@ -1,0 +1,19 @@
+# A sharded Instance behind a load balancer: cluster clients follow each
+# node's announced address, which one load balancer does not give.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: shard-lb
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: sharded
+  components:
+    engine:
+      type: kividb
+      service:
+        serviceType: LoadBalancer
+      storage:
+        size: 1Gi

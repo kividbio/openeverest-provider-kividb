@@ -134,10 +134,28 @@ models TLS as Instance parameters, and this provider does the same.
   and announces the plaintext port, so cluster clients would be redirected
   to plaintext.
 
+### Exposure (2026-12-15)
+
+OpenEverest models exposure on the component: `spec.components.<c>.service`
+(`serviceType`, `annotations`, `loadBalancerService.sourceRanges`). The
+provider uses that model rather than an Instance parameter.
+
+- **Replicated:** the settings go to the operator's master Service; the
+  replicas Service stays ClusterIP (reads from outside are not offered).
+- **Connection Secret:** `host`/`uri` stay the in-cluster address; the
+  external address is added as `externalHost`/`externalPort`/`exposure`,
+  read from the Service (the provider watches it), so in-cluster clients
+  keep working unchanged.
+- **Sharded is refused** outside ClusterIP: cluster clients follow each
+  node's announced address, and kividb-operator 0.7.1 creates only ClusterIP
+  Services for a sharded cluster. Its per-pod `kividb.io/announce` Services
+  are a manual step documented in the README rather than something the
+  provider creates.
+
 ## Still open
 
 - **Features not built:** monitoring (`definition/monitoring.yaml`, the operator's exporter and
-  ServiceMonitor), external exposure
+  ServiceMonitor), external exposure of a sharded Instance
   (the operator creates ClusterIP Services only), volume resize (the
   operator applies a larger size only by hand).
 - **Hub submission:** third-party providers install from the OpenEverest Hub

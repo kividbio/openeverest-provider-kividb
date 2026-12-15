@@ -271,3 +271,21 @@ patch_refused() {
   fi
   expect_match "$out" "$3" "refusal of patch $2"
 }
+
+# pods_updated <instance>: every pod of the StatefulSet is at its update
+# revision (the operator replaces pods itself, so rollout status does not
+# apply).
+pods_updated() {
+  local rev revs
+  rev=$(kc get statefulset "$1" -o jsonpath='{.status.updateRevision}')
+  revs=$(kc get pods -l "kividb.io/cluster=$1,statefulset.kubernetes.io/pod-name" \
+    -o jsonpath='{range .items[*]}{.metadata.labels.controller-revision-hash}{"\n"}{end}' | sort -u)
+  [ -n "$rev" ] && [ "$revs" = "$rev" ]
+}
+
+# secret_key_is <secret> <key> <value>: a key of a Secret, decoded ("" when
+# the key is absent).
+secret_key_is() {
+  [ "$(kc get secret "$1" -o jsonpath="{.data.$2}" | base64 -d)" = "$3" ]
+}
+

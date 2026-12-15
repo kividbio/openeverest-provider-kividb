@@ -36,6 +36,9 @@ func New() *Provider {
 				// Status() reads the KividbCluster, so its changes must
 				// reconcile the Instance.
 				controller.WatchOwned(&kividbv1alpha1.KividbCluster{}),
+				// The master Service's NodePort or load-balancer address
+				// goes into the connection details.
+				clusterServiceWatch(),
 			},
 		},
 	}

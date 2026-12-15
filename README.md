@@ -193,6 +193,9 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
   ones included.** With `count: 7`, the eighth archive, scheduled or not,
   makes the operator delete the oldest, even if a `Backup` still names it.
   Without a schedule nothing is pruned.
+- Changing the retention count (adding or removing a schedule with one
+  included) restarts the pods one at a time, with a switchover for the
+  master: kividb-operator 0.7.1 hands the count to each pod's agent.
 - Backups wait for the cluster to run with a ready master.
 - S3 over TLS: `spec.tls.insecureSkipVerify` is honoured; a custom CA is not
   (the operator's backup agent has no CA setting).
@@ -256,6 +259,46 @@ spec:
   or an external name does not match the generated certificate's names:
   bring a certificate for that name.
 
+## Exposure
+
+A replicated Instance's master can be reached from outside the Kubernetes
+cluster through OpenEverest's component Service settings
+(`examples/instance-exposed.yaml`):
+
+```yaml
+spec:
+  components:
+    engine:
+      service:
+        serviceType: LoadBalancer        # ClusterIP (default), NodePort, LoadBalancer
+        annotations:                     # copied to the Service, e.g. an internal load balancer
+          service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+        loadBalancerService:
+          sourceRanges: ["203.0.113.0/24"]
+```
+
+- The settings go to the master Service (`<name>-master`), which kividb-operator
+  0.7.1 creates and owns; the replicas Service stays `ClusterIP`. The type
+  can be changed on a running Instance, and removing `service` sets it back
+  to `ClusterIP`.
+- The connection Secret gains `exposure` (`NodePort` or `LoadBalancer`) and
+  `externalPort` (the node port, or the load balancer's port), and for a
+  load balancer `externalHost` once the cloud has assigned an address (the
+  provider watches the Service, so the Secret is updated when that happens).
+  With TLS on, `externalPort` is the TLS port's. `host` and `uri` stay the
+  in-cluster address.
+- With TLS, an external name or IP is not in the generated certificate:
+  bring a certificate for it (`tls.certificateSecretName`).
+- Refused with a message: `sourceRanges` on a type other than
+  `LoadBalancer`, and any type other than `ClusterIP` on a sharded Instance.
+  Cluster clients connect to each node at the address that node announces,
+  which a single load balancer or node port does not give, and the operator
+  makes no per-node load balancers. To reach a sharded Instance from
+  outside, create one `LoadBalancer` Service per pod yourself and label it
+  `kividb.io/announce=true` (the operator then announces its address, on the
+  plaintext client port only); see the kividb-operator documentation on
+  external access.
+
 ## What works
 
 | Capability | State |
@@ -271,9 +314,10 @@ spec:
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
 | Status | maps the operator's phase, `Ready` condition, pod roles, `cluster_state` and slot moves to availability and convergence; pods are counted into `status.components` |
-| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules, TLS on a build without it or on a sharded Instance; the published schemas refuse unknown parameters and values |
+| Admission | the chart's webhook refuses: a missing volume size, a name over 40 characters, a volume that shrinks, a sharded cluster over 24 pods, a change between `replication` and `sharded`, a sharded Instance restored from a Backup, a time-window backup retention, two enabled backup schedules, TLS on a build without it or on a sharded Instance, a sharded Instance outside ClusterIP, load-balancer source ranges on another Service type; the published schemas refuse unknown parameters and values |
 | Backups | tested: on-demand and scheduled backups to S3 (replicated and sharded), a new replicated Instance seeded from a Backup, Backup deletion removing the archive: see "Backups and restore" |
 | Engine builds and TLS | tested: the `full` build with TLS on (rediss, the generated CA verified by the client, Lua), then TLS off and the `lua` build with the data kept: see "Engine variants and TLS" |
+| Exposure | tested: a replicated master as NodePort (read through a node's address) and LoadBalancer (annotations and source ranges on the Service), then back to ClusterIP: see "Exposure" |
 | kividb-operator | installed by the chart by default, or an existing one used (`operator.enabled=false`) |
 
 ## Not yet implemented
@@ -284,8 +328,8 @@ spec:
 - Monitoring: the operator offers `monitoring.enabled` (redis_exporter) and a
   `ServiceMonitor`; the provider declares no monitoring support
   (`definition/monitoring.yaml` is untouched).
-- External exposure (LoadBalancer / NodePort): the operator only creates
-  ClusterIP Services.
+- External exposure of a sharded Instance: kividb-operator 0.7.1 makes its
+  Services ClusterIP only (see "Exposure" for the manual way).
 - Volume resize: a larger size is accepted but the operator applies it only
   by hand; a smaller one is refused.
 - Scheduling policy, custom engine config (`KividbConfig`), presets

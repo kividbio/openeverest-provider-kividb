@@ -1,0 +1,21 @@
+# Load-balancer source ranges on a NodePort Service, where nothing applies
+# them.
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: np-ranges
+spec:
+  providerRef:
+    name: kividb
+  version: "1.2.2"
+  topology:
+    type: replication
+  components:
+    engine:
+      type: kividb
+      service:
+        serviceType: NodePort
+        loadBalancerService:
+          sourceRanges: ["10.0.0.0/8"]
+      storage:
+        size: 1Gi

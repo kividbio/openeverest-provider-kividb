@@ -15,6 +15,9 @@ config:
           resources: {}
           # Replicas besides the single master (operator spec.replicas).
           replicas: {minimum: 0}
+          # The master Service: ClusterIP (default), NodePort or LoadBalancer,
+          # annotations, load-balancer source ranges.
+          service: {}
 
 ui:
   sections:
@@ -74,6 +77,23 @@ ui:
               fieldParams:
                 label: Disk
                 defaultValue: 10Gi
+    exposure:
+      label: Exposure
+      description: How clients reach the master.
+      components:
+        serviceType:
+          uiType: select
+          path: spec.components.engine.service.serviceType
+          fieldParams:
+            label: Service type
+            defaultValue: ClusterIP
+            options:
+              - label: "Inside the Kubernetes cluster only (ClusterIP)"
+                value: ClusterIP
+              - label: "A port on every node (NodePort)"
+                value: NodePort
+              - label: "A load balancer (LoadBalancer)"
+                value: LoadBalancer
     volumes:
       label: Volumes on delete
       description: What happens to the database volumes when the database is deleted.
@@ -92,4 +112,5 @@ ui:
   sectionsOrder:
   - basicInfo
   - resources
+  - exposure
   - volumes

@@ -42,6 +42,14 @@ spec:
               refused tls-sharded.yaml 'spec.parameters.tls.enabled.*replicated Instances only'
               refused unknown-variant.yaml 'variant'
 
+    - name: exposure-refusals
+      try:
+        - script:
+            content: |
+              . ../lib.sh
+              refused sharded-loadbalancer.yaml 'serviceType.*reachable inside the Kubernetes cluster only'
+              refused nodeport-source-ranges.yaml 'sourceRanges.*LoadBalancer only'
+
     - name: backup-refusals
       try:
         - apply:

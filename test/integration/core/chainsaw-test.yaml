@@ -181,10 +181,18 @@ spec:
             timeout: 10m
             content: |
               . ../lib.sh
-              kc patch instance kv --type merge -p '{"spec":{"backup":{"storages":[{"storageRef":{"name":"s3"},"schedules":[{"name":"every-minute","enabled":true,"cron":"* * * * *","retention":{"type":"count","count":3}}]}]}}}'
+              # The retention count reaches every pod's agent, so changing it
+              # rolls the pods: set it first with a yearly schedule, and the
+              # every-minute one only once the roll is over.
+              kc patch instance kv --type merge -p '{"spec":{"backup":{"storages":[{"storageRef":{"name":"s3"},"schedules":[{"name":"every-minute","enabled":true,"cron":"0 0 1 1 *","retention":{"type":"count","count":3}}]}]}}}'
+              wait_ready kv
+              wait_until 60 "retention count 3" field_is kividbsnapshotconfig kv-snapshots .spec.retention 3
+              wait_until 120 "the pod template has retention 3" field_is statefulset kv '.spec.template.spec.containers[?(@.name=="agent")].env[?(@.name=="S3_RETENTION")].value' 3
+              wait_until 300 "every pod runs the new template" pods_updated kv
+              wait_ready kv
+              kc patch instance kv --type json -p '[{"op":"replace","path":"/spec/backup/storages/0/schedules/0/cron","value":"* * * * *"}]'
               wait_ready kv
               wait_until 60 "the CronJob takes the schedule" field_is cronjob kv-backup .spec.schedule "* * * * *"
-              expect_eq "$(kc get kividbsnapshotconfig kv-snapshots -o jsonpath='{.spec.retention}')" 3 "retention count"
               mirrored() { kc get backups.backup.openeverest.io -o jsonpath='{range .items[?(@.spec.scheduleName=="every-minute")]}{.metadata.name} {.status.state}{"\n"}{end}' | grep -q ' Succeeded$'; }
               wait_until 300 "a scheduled run mirrored as a Succeeded Backup" mirrored
               kc get backups.backup.openeverest.io -o custom-columns=NAME:.metadata.name,SCHEDULE:.spec.scheduleName,STATE:.status.state
@@ -270,6 +278,48 @@ spec:
               kc patch instance kvt --type merge -p '{"spec":{"parameters":{"volumesOnDelete":"Delete"}}}'
               wait_ready kvt
               delete_instance kvt
+
+    - name: exposure
+      try:
+        - script:
+            timeout: 10m
+            content: |
+              . ../lib.sh
+              S=$(conn_secret kv)
+              P=$(secret_value "$S" password)
+              kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"service":{"serviceType":"NodePort"}}}}}'
+              wait_ready kv
+              wait_until 120 "the master Service is a NodePort" field_is service kv-master .spec.type NodePort
+              NP=$(kc get service kv-master -o jsonpath='{.spec.ports[?(@.name=="kividb")].nodePort}')
+              wait_until 120 "externalPort in the connection Secret" secret_key_is "$S" externalPort "$NP"
+              expect_eq "$(secret_value "$S" exposure)" NodePort exposure
+              expect_eq "$(kc get service kv-replicas -o jsonpath='{.spec.type}')" ClusterIP "the replicas Service stays ClusterIP"
+              NODE=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+              expect_eq "$(kc exec cli -- redis-cli -h "$NODE" -p "$NP" --user default --pass "$P" --no-auth-warning GET greeting)" hello-openeverest "GET through node $NODE port $NP"
+              kc patch instance kv --type merge -p '{"spec":{"components":{"engine":{"service":{"serviceType":"LoadBalancer","annotations":{"example.com/lb":"internal"},"loadBalancerService":{"sourceRanges":["10.0.0.0/8"]}}}}}}'
+              wait_ready kv
+              wait_until 120 "the master Service is a LoadBalancer" field_is service kv-master .spec.type LoadBalancer
+              expect_eq "$(kc get service kv-master -o jsonpath='{.spec.loadBalancerSourceRanges[*]} {.metadata.annotations.example\.com/lb}')" "10.0.0.0/8 internal" "source ranges and annotation"
+              LB=""
+              for i in $(seq 1 18); do
+                LB=$(kc get service kv-master -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+                [ -n "$LB" ] && break
+                sleep 5
+              done
+              if [ -n "$LB" ]; then
+                wait_until 120 "externalHost in the connection Secret" secret_key_is "$S" externalHost "$LB"
+                expect_eq "$(secret_value "$S" externalPort)" 6380 "externalPort (load balancer)"
+                expect_eq "$(kc exec cli -- redis-cli -h "$LB" -p 6380 --user default --pass "$P" --no-auth-warning GET greeting)" hello-openeverest "GET through the load balancer $LB"
+              else
+                log "no load-balancer controller in this cluster: the address stays pending and the connection Secret has no externalHost"
+                expect_eq "$(kc get secret "$S" -o jsonpath='{.data.externalHost}')" "" "no externalHost while pending"
+              fi
+              kc patch instance kv --type json -p '[{"op":"remove","path":"/spec/components/engine/service"}]'
+              wait_ready kv
+              wait_until 120 "the master Service is ClusterIP again" field_is service kv-master .spec.type ClusterIP
+              wait_until 120 "no externalPort in the connection Secret" secret_key_is "$S" externalPort ""
+              expect_eq "$(rcli kv GET greeting)" hello-openeverest "data kept"
+
 
     - name: delete-keeps-volumes
       try:

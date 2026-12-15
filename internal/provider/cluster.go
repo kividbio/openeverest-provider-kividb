@@ -120,6 +120,11 @@ func buildClusterSpec(c *controller.Context) (kividbv1alpha1.KividbClusterSpec, 
 		spec.Image = variantImage(spec.Image, variant)
 	}
 	spec.Variant = operatorVariant(variant)
+	// Exposure of a replicated Instance: the master Service's type
+	// (Validate refuses anything but ClusterIP for a sharded one).
+	if !isSharded(in) {
+		spec.Services.Master = masterService(engine)
+	}
 	return spec, nil
 }
 
@@ -201,6 +206,9 @@ func buildConnectionDetails(c *controller.Context) (controller.ConnectionDetails
 			return controller.ConnectionDetails{}, err
 		}
 		withTLS(&details, password, ca)
+	}
+	if err := withExternalAddress(c, &details); err != nil {
+		return controller.ConnectionDetails{}, err
 	}
 	return details, nil
 }
