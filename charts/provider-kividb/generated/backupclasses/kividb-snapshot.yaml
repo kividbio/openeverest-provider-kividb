@@ -82,12 +82,3 @@ spec:
         (Restore.spec.parameters). kividb-operator 0.7.2 takes none.
       type: object
   supportsImport: false
-  uiSchema:
-    backup:
-      components: {}
-      componentsOrder: []
-      label: Backup Configuration
-    restore:
-      components: {}
-      componentsOrder: []
-      label: Restore Configuration
