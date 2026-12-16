@@ -55,7 +55,7 @@ spec:
     engine's dump.kdb and append-only file, packed as a tar.gz and uploaded to
     an S3-compatible bucket. A sharded instance's backup is one run across
     every shard. A backup restores into a new replicated Instance
-    (spec.dataSource); kividb-operator 0.7.1 restores neither into a running
+    (spec.dataSource); kividb-operator 0.7.2 restores neither into a running
     instance nor into a sharded one.
   displayName: KiviDB snapshots
   executionMode: ProviderManaged
@@ -63,7 +63,7 @@ spec:
     openAPIV3Schema:
       description: |-
         KividbSnapshotBackupParameters are the parameters of one backup
-        (Backup.spec.parameters and a schedule's parameters). kividb-operator 0.7.1
+        (Backup.spec.parameters and a schedule's parameters). kividb-operator 0.7.2
         takes none per backup: where a backup is taken from (the master) and its
         timeout belong to the instance's KividbSnapshotConfig.
       type: object
@@ -79,7 +79,7 @@ spec:
     openAPIV3Schema:
       description: |-
         KividbSnapshotRestoreParameters are the parameters of a restore
-        (Restore.spec.parameters). kividb-operator 0.7.1 takes none.
+        (Restore.spec.parameters). kividb-operator 0.7.2 takes none.
       type: object
   supportsImport: false
   uiSchema:
