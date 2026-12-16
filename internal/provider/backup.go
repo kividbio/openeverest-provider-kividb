@@ -6,7 +6,6 @@ import (
 
 	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -220,7 +219,7 @@ func snapshotStatus(snap *kividbv1alpha1.KividbSnapshot) controller.BackupExecut
 		out.State = backupv1alpha1.BackupStateSucceeded
 		out.CompletedAt = snap.Status.CompletionTime
 		if snap.Status.SizeBytes > 0 {
-			size := resource.NewQuantity(snap.Status.SizeBytes, resource.BinarySI).String()
+			size := snapshotSize(snap.Status.SizeBytes)
 			out.Size = &size
 		}
 		out.Message = "Stored at " + snap.Status.ObjectKey
@@ -233,6 +232,22 @@ func snapshotStatus(snap *kividbv1alpha1.KividbSnapshot) controller.BackupExecut
 		out.Message = "The backup is running"
 	}
 	return out
+}
+
+// snapshotSize writes a byte count the way a person reads it: "219 B",
+// "1.5 KiB", "2.3 GiB". The Backups list shows this text as it is.
+func snapshotSize(bytes int64) string {
+	if bytes < 1024 {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	value, unit := float64(bytes), ""
+	for _, next := range []string{"KiB", "MiB", "GiB", "TiB"} {
+		value, unit = value/1024, next
+		if value < 1024 {
+			break
+		}
+	}
+	return fmt.Sprintf("%.1f %s", value, unit)
 }
 
 // CleanupBackup deletes the backup Job and the KividbSnapshot. With the
