@@ -21,7 +21,10 @@
 #     empty: the operator takes no per-backup or per-restore options.
 #
 # Co-located files:
-#   ui.yaml  - UI rendering hints, inlined verbatim under spec.uiSchema.
+#   No ui.yaml: the class takes no parameters, so it ships no uiSchema. The
+#   OpenEverest UI treats a uiSchema section with no fields as an invalid
+#   schema and prints a warning in the backup dialogs; with no section it
+#   shows nothing extra.
 #   types.go - Go types referenced above; OpenAPI-extracted by provider-sdk generate.
 
 displayName: "KiviDB snapshots"

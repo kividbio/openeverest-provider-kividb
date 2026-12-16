@@ -242,6 +242,21 @@ Upgrading an existing install from 0.7.1 rolls every pod of every cluster
 once (README, "Operator upgrades"); that upgrade path is not exercised by the
 test suites, which install the operator fresh.
 
+### What the OpenEverest UI shows (2026-12-16)
+
+- **Resource fields:** the Resources step's CPU, Memory and Disk are
+  `quantity` fields. The UI's number input holds an amount in the field's
+  `unit` and writes it back as a quantity string, so the topologies declare
+  `defaultValue: 10` with `unit: Gi` (Disk) and `defaultValue: 1`,
+  `unit: Gi` (Memory) as the first-party providers do. A quantity string as
+  the default (`10Gi`) is not a number, so the input comes up blank and the
+  summary and overview show raw bytes. Instances with byte counts in
+  `spec.components.engine` keep reconciling: the provider reads them as
+  Kubernetes quantities.
+- **Backup dialogs:** the snapshot class takes no parameters, so it ships no
+  `uiSchema`. An empty `backup` section makes the UI print that the class
+  schema is not valid.
+
 ## Still open
 
 - **Features not built:** monitoring connection sources, pod annotations

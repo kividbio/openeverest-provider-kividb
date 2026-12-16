@@ -194,18 +194,22 @@ spec:
                   fieldParams:
                     defaultValue: 1
                     label: CPU
+                    unitLabel: CPU
                   path: spec.components.engine.resources.limits.cpu
                   uiType: quantity
                 disk:
                   fieldParams:
-                    defaultValue: 10Gi
+                    defaultValue: 10
                     label: Disk
+                    unit: Gi
                   path: spec.components.engine.storage.size
                   uiType: quantity
                 memory:
                   fieldParams:
-                    defaultValue: 1Gi
+                    defaultValue: 1
                     label: Memory
+                    step: 0.1
+                    unit: Gi
                   path: spec.components.engine.resources.limits.memory
                   uiType: quantity
               groupType: line
@@ -285,18 +289,22 @@ spec:
                   fieldParams:
                     defaultValue: 1
                     label: CPU
+                    unitLabel: CPU
                   path: spec.components.engine.resources.limits.cpu
                   uiType: quantity
                 disk:
                   fieldParams:
-                    defaultValue: 10Gi
+                    defaultValue: 10
                     label: Disk
+                    unit: Gi
                   path: spec.components.engine.storage.size
                   uiType: quantity
                 memory:
                   fieldParams:
-                    defaultValue: 1Gi
+                    defaultValue: 1
                     label: Memory
+                    step: 0.1
+                    unit: Gi
                   path: spec.components.engine.resources.limits.memory
                   uiType: quantity
               groupType: line
