@@ -34,11 +34,11 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 		errs = append(errs, field.Invalid(field.NewPath("metadata", "name"), in.Instance.Name,
 			fmt.Sprintf("must be at most %d characters: the operator derives pod and Service names from it", maxInstanceNameLength)))
 	}
-	// kividb-operator 0.7.1 reads a replica count of 0 as unset and runs its
+	// kividb-operator 0.7.2 reads a replica count of 0 as unset and runs its
 	// default of 2, so a master without replicas is not offered.
 	if replicasOf(in.Instance) == 0 {
 		errs = append(errs, field.Invalid(enginePath.Child("replicas"), replicasOf(in.Instance),
-			"must be at least 1: kividb-operator 0.7.1 runs its default of 2 replicas when given 0"))
+			"must be at least 1: kividb-operator 0.7.2 runs its default of 2 replicas when given 0"))
 	}
 	if isSharded(in.Instance) {
 		if nodes := enginePods(in.Instance); nodes > maxClusterNodes {

@@ -1,4 +1,4 @@
-# A replica count of 0 is refused: kividb-operator 0.7.1 would run 2.
+# A replica count of 0 is refused: kividb-operator 0.7.2 would run 2.
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:

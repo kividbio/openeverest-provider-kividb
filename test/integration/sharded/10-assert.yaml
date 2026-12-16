@@ -5,7 +5,7 @@ kind: KividbCluster
 metadata:
   name: kvs
 spec:
-  image: docker.io/kividb/kividb:v1.2.2
+  image: docker.io/kividb/kividb:v1.3.0
   shards: 2
   replicas: 1
   port: 6380

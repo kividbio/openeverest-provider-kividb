@@ -1,4 +1,4 @@
-# kividb-operator 0.7.1 cannot restore a backup into a sharded cluster.
+# kividb-operator 0.7.2 cannot restore a backup into a sharded cluster.
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:

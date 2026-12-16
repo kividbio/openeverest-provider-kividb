@@ -183,7 +183,7 @@ func isShardedSnapshot(snap *kividbv1alpha1.KividbSnapshot) bool {
 }
 
 // errRestoreSharded is why a sharded backup cannot seed an Instance.
-const errRestoreSharded = "kividb-operator 0.7.1 cannot restore a sharded cluster's backup: each shard's archive holds only that shard's slots"
+const errRestoreSharded = "kividb-operator 0.7.2 cannot restore a sharded cluster's backup: each shard's archive holds only that shard's slots"
 
 // bootstrapSource returns spec.bootstrapFromSnapshot for the KividbCluster
 // of an Instance created from a Backup (spec.dataSource), and whether the
@@ -227,7 +227,7 @@ func bootstrapSource(c *controller.Context, ds controller.DataSourceStatus) (*ki
 // refusal means wait.
 func seedSnapshot(c *controller.Context, ds *backupv1alpha1.DataSource) (*backupv1alpha1.Backup, *kividbv1alpha1.KividbSnapshot, string, error) {
 	if ds.Type != backupv1alpha1.DataSourceTypeBackup || ds.Backup == nil {
-		return nil, nil, "kividb-operator 0.7.1 restores whole snapshots only, not to a point in time", nil
+		return nil, nil, "kividb-operator 0.7.2 restores whole snapshots only, not to a point in time", nil
 	}
 	backup := &backupv1alpha1.Backup{}
 	if err := c.Get(backup, ds.Backup.BackupRef.Name); err != nil {

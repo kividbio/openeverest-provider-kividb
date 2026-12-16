@@ -58,7 +58,7 @@ The value can change at any time before the delete. Unit tests
 
 ### Bundling the operator (2026-12-15)
 
-The chart has an optional dependency on `kividb-operator-chart` 0.7.1
+The chart has an optional dependency on `kividb-operator-chart` 0.7.2
 (`oci://ghcr.io/kividbio`, alias `operator`), switched by `operator.enabled`,
 default on, so one `helm install` (or one Hub install) is enough. With it off
 the provider uses an operator already in the cluster.
@@ -106,7 +106,7 @@ provider implements `BackupProvider`, `BackupWatcher` and `BackupMirror`.
   operator's schema has no suspend field and treats retention 0 as unset.
 - **Scheduled runs** are mirrored into Backups named after the run.
 - **Restore:** only through `spec.dataSource` on a new replicated Instance,
-  mapped to `bootstrapFromSnapshot`; the operator 0.7.1 has no in-place
+  mapped to `bootstrapFromSnapshot`; the operator 0.7.2 has no in-place
   restore and refuses a sharded bootstrap, so those are refused with a
   message instead of half-working.
 - **Deleting a Backup** with `deletionPolicy: Delete` deletes the archive
@@ -130,7 +130,7 @@ models TLS as Instance parameters, and this provider does the same.
 - **Connection Secret:** with TLS on, `port`/`uri` point at the TLS
   listener and `ca.crt` is added; `plaintextPort` keeps 6380, which the
   operator always opens.
-- **Sharded + TLS is refused:** kividb-operator 0.7.1 owns `tls-cluster`
+- **Sharded + TLS is refused:** kividb-operator 0.7.2 owns `tls-cluster`
   and announces the plaintext port, so cluster clients would be redirected
   to plaintext.
 
@@ -147,7 +147,7 @@ provider uses that model rather than an Instance parameter.
   read from the Service (the provider watches it), so in-cluster clients
   keep working unchanged.
 - **Sharded is refused** outside ClusterIP: cluster clients follow each
-  node's announced address, and kividb-operator 0.7.1 creates only ClusterIP
+  node's announced address, and kividb-operator 0.7.2 creates only ClusterIP
   Services for a sharded cluster. Its per-pod `kividb.io/announce` Services
   are a manual step documented in the README rather than something the
   provider creates.
@@ -155,7 +155,7 @@ provider uses that model rather than an Instance parameter.
 ### Volume resize (2026-12-15)
 
 The SDK models a resize as the `StorageResizing` operation on the
-Instance; it has no hook beyond Sync. kividb-operator 0.7.1 does not
+Instance; it has no hook beyond Sync. kividb-operator 0.7.2 does not
 propagate a new size (claim templates are immutable), so the provider
 patches the claims itself.
 
@@ -197,6 +197,51 @@ its endpoint is published in `status.monitoring.sources`.
 - **Component kind** stays `kividb`; classes that filter on `redis` or
   `valkey` dashboards will not match it. See "Still open".
 
+### kividb-operator 0.7.2 and KiviDB 1.3.0 (2026-12-16)
+
+The chart bundles kividb-operator-chart 0.7.2 and the Go module follows
+`github.com/kividbio/kividb-operator` v0.7.2. The engine catalog has 1.3.0
+(the default, as it is the operator's), 1.2.2 and 1.2.1 (deprecated, kept so
+existing Instances can still name it; no rule here says to drop it).
+
+Each statement above that named an operator version was checked against the
+operator's 0.7.2 changelog, CONFIGURATION.md and ROADMAP.md, and is true of
+0.7.2 as it was of 0.7.1 (none is changed by a changelog entry):
+
+- no in-place restore, and a sharded `bootstrapFromSnapshot` is refused
+  (ROADMAP.md, "In-place restore of an already-running cluster from a
+  snapshot", still planned);
+- `tls-cluster` is set by the operator (CONFIGURATION.md: "The operator sets
+  every cluster-mode directive (`cluster-*`, ..., `tls-cluster`)");
+- a sharded cluster's Services are all ClusterIP (CONFIGURATION.md: "Services,
+  all ClusterIP; the operator never creates a load balancer");
+- a `replicas` of 0 reads as unset and takes the default 2 (the field is
+  `omitempty` with `default=2`).
+
+Two entries change what the provider sees, and neither needs code:
+
+- **`AgentTokenCurrent`:** the 0.7.2 changelog adds "The new
+  `AgentTokenCurrent` condition is `True` once a cluster's agents all take
+  their own token". The provider maps only the `Ready` condition and the
+  phase of a KividbCluster (`internal/provider/status.go`), and reads no
+  agent token or operator Secret anywhere (its on-demand backup Jobs are made
+  from the operator's CronJob, which carries the cluster's own token), so the
+  condition is left unmapped. It is informational for the operator's
+  administrator.
+- **`StorageResizePending`:** the 0.7.2 changelog adds "A larger size sets the
+  condition `StorageResizePending` and a Warning Event ... A smaller size is
+  refused as an invalid spec". The provider grows the claims itself and
+  sets the KividbCluster's `spec.storage.size` to the new size, so after a
+  grow the operator reports `StorageResizePending` (its StatefulSet claim
+  template stays at the original size) and keeps doing so. It does not touch
+  `Ready`, which is what the provider reads, so the Instance is not affected.
+  The shrink refusal cannot be reached from an Instance, since admission
+  already refuses a size below the volumes'.
+
+Upgrading an existing install from 0.7.1 rolls every pod of every cluster
+once (README, "Operator upgrades"); that upgrade path is not exercised by the
+test suites, which install the operator fresh.
+
 ## Still open
 
 - **Features not built:** monitoring connection sources, pod annotations
@@ -225,7 +270,7 @@ its endpoint is published in `status.monitoring.sources`.
   `redis` (its exporter's metrics are redis_exporter's) is a choice for
   when classes for Redis-compatible engines exist.
 - **Operator version range:** each provider release is tested with one
-  kividb-operator version (0.7.1 now); which range an existing operator may
+  kividb-operator version (0.7.2 now); which range an existing operator may
   have with `operator.enabled=false` is not decided.
 - **First publication:** the workflows are ready but nothing has been
   tagged; the first `v0.1.0` tag publishes the image, the chart and a GitHub

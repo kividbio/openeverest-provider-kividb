@@ -8,7 +8,7 @@ import (
 )
 
 // validateBackup checks spec.backup and spec.dataSource against what
-// kividb-operator 0.7.1 can do. The runtime already enforces the class's
+// kividb-operator 0.7.2 can do. The runtime already enforces the class's
 // limits (one storage, one schedule per storage, no PITR).
 func validateBackup(in *corev1alpha1.Instance) field.ErrorList {
 	var errs field.ErrorList
@@ -40,7 +40,7 @@ func validateBackup(in *corev1alpha1.Instance) field.ErrorList {
 		}
 		if isSharded(in) {
 			errs = append(errs, field.Forbidden(dsPath,
-				"kividb-operator 0.7.1 cannot restore a backup into a sharded cluster; create a replicated Instance from it"))
+				"kividb-operator 0.7.2 cannot restore a backup into a sharded cluster; create a replicated Instance from it"))
 		}
 	}
 	return errs

@@ -27,7 +27,7 @@ func validateTLS(in *corev1alpha1.Instance) field.ErrorList {
 	}
 	if isSharded(in) {
 		errs = append(errs, field.Forbidden(tlsPath.Child("enabled"),
-			"TLS is offered for replicated Instances only: in cluster mode kividb-operator 0.7.1 announces only the plaintext port to clients"))
+			"TLS is offered for replicated Instances only: in cluster mode kividb-operator 0.7.2 announces only the plaintext port to clients"))
 	}
 	if v := variantOf(in); !v.HasTLS() {
 		errs = append(errs, field.Invalid(tlsPath.Child("enabled"), true,

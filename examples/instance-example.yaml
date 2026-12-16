@@ -3,7 +3,7 @@
 # Prerequisites:
 #   1. OpenEverest 2.0.0-alpha.1 installed
 #   2. This provider's chart installed (creates the Provider CR and, by
-#      default, installs kividb-operator 0.7.1)
+#      default, installs kividb-operator 0.7.2)
 apiVersion: core.openeverest.io/v1alpha1
 kind: Instance
 metadata:
@@ -13,7 +13,7 @@ spec:
   providerRef:
     name: kividb
   # Version bundle; omit for the provider's default.
-  version: "1.2.2"
+  version: "1.3.0"
   topology:
     type: replication
   # Instance-wide parameters. volumesOnDelete: Retain (the default) keeps the

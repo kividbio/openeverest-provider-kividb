@@ -23,7 +23,7 @@ import (
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get
 
 const (
-	// exporterPortName is the container port kividb-operator 0.7.1 gives
+	// exporterPortName is the container port kividb-operator 0.7.2 gives
 	// the redis_exporter sidecar (9121) with spec.monitoring.enabled.
 	exporterPortName    = "metrics"
 	exporterMetricsPath = "/metrics"

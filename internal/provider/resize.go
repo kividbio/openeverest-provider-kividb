@@ -27,7 +27,7 @@ import (
 )
 
 // Growing a volume: the provider patches the size of the instance's
-// PersistentVolumeClaims itself (kividb-operator 0.7.1 cannot: a
+// PersistentVolumeClaims itself (kividb-operator 0.7.2 cannot: a
 // StatefulSet's volumeClaimTemplates are immutable), when their
 // StorageClass allows expansion.
 // +kubebuilder:rbac:groups=storage.k8s.io,resources=storageclasses,verbs=get;list;watch

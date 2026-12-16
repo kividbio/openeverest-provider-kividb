@@ -4,24 +4,30 @@
 # operator docs, on ghcr.io/kividbio/kividb).
 #
 # These are the standard builds. The engine parameter `variant` (lua, tls,
-# full) selects the build with that tag suffix, e.g. v1.2.2-lua.
+# full) selects the build with that tag suffix, e.g. v1.3.0-lua.
 
 componentTypes:
   kividb:
-    defaultVersion: "1.2.2"
+    defaultVersion: "1.3.0"
     versions:
+    - version: "1.3.0"
+      image: docker.io/kividb/kividb:v1.3.0
+      # 1.3.0 is the engine kividb-operator 0.7.2 defaults to.
     - version: "1.2.2"
       image: docker.io/kividb/kividb:v1.2.2
     - version: "1.2.1"
       image: docker.io/kividb/kividb:v1.2.1
-      # 1.2.1 is the engine kividb-operator 0.7.1 defaults to, but 1.2.2 fixes
-      # a server-wide hang; keep 1.2.1 selectable for existing clusters.
+      # Kept selectable for existing clusters; 1.2.2 and 1.3.0 are the
+      # versions to pick.
       deprecated: true
 
 # Version bundles: the "version" users pick (spec.version on the Instance).
 # The bundle named by defaultVersion is used when spec.version is omitted.
-defaultVersion: "1.2.2"
+defaultVersion: "1.3.0"
 versions:
+- name: "1.3.0"
+  components:
+    engine: "1.3.0"
 - name: "1.2.2"
   components:
     engine: "1.2.2"
