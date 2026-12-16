@@ -14,7 +14,7 @@ type KividbParameters struct {
 	// Variant is the build of the KiviDB engine image: standard (no TLS, no
 	// Lua), lua (Lua scripting: EVAL, EVALSHA, FUNCTION), tls (a TLS
 	// listener) or full (TLS and Lua). The image is the version's image with
-	// the variant's tag suffix (v1.2.2-lua). Changing it rolls the pods.
+	// the variant's tag suffix (v1.3.0-lua). Changing it rolls the pods.
 	// +kubebuilder:validation:Enum=standard;lua;tls;full
 	// +default="standard"
 	// +optional

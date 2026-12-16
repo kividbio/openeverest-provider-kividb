@@ -17,7 +17,7 @@ config:
           # Replicas of each shard's master (operator spec.replicas).
           replicas: {minimum: 0}
           # Accepted so that Validate can say why a sharded Instance stays
-          # ClusterIP (kividb-operator 0.7.1 makes its Services ClusterIP).
+          # ClusterIP (kividb-operator 0.7.2 makes its Services ClusterIP).
           service: {}
 
 ui:

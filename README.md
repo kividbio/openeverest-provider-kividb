@@ -8,8 +8,8 @@ and reports the operator's status back. Its Helm chart installs kividb-operator
 too, unless told to use one already in the cluster.
 
 **Status: alpha, built and tested end to end on a kind cluster** with
-OpenEverest 2.0.0-alpha.1, kividb-operator 0.7.1 and the KiviDB 1.2.2 / 1.2.1
-engine images (2026-12-15): replicated and sharded clusters, backups and
+OpenEverest 2.0.0-alpha.1, kividb-operator 0.7.2 and the KiviDB 1.3.0 / 1.2.2
+engine images (2026-12-16): replicated and sharded clusters, backups and
 restore, engine variants and TLS, exposure, volume growth, engine settings
 and metrics. Alpha software on both sides: expect changes. No image, chart
 or release is published yet; until the first release, install from a clone
@@ -33,10 +33,10 @@ still named `provider-kividb`. Both are published by the workflows in
 
 | Provider | OpenEverest | Provider SDK | kividb-operator | KiviDB engine |
 |---|---|---|---|---|
-| `0.1.x` | 2.0.0-alpha.1 | v0.4.0 | 0.7.1 (bundled by default) | 1.2.2 (default), 1.2.1 |
+| `0.1.x` | 2.0.0-alpha.1 | v0.4.0 | 0.7.2 (bundled by default) | 1.3.0 (default), 1.2.2, 1.2.1 |
 
 Built with Go 1.27.1 (`go.mod`) against `github.com/openeverest/openeverest/v2`
-v2.0.0-alpha.1 and `github.com/kividbio/kividb-operator` v0.7.1. The chart
+v2.0.0-alpha.1 and `github.com/kividbio/kividb-operator` v0.7.2. The chart
 follows the SDK v0.4.0 template: OpenEverest 2.0.0-alpha.1 has no
 contract-version stamping, so the compatibility-check templates of the SDK's
 main branch are not part of it.
@@ -53,18 +53,18 @@ helm install provider-kividb oci://ghcr.io/kividbio/openeverest-provider-kividb-
 ```
 
 This installs the provider, its `Provider` resource `kividb`, its admission
-webhook and kividb-operator 0.7.1 (with its CRDs) in `everest-system`.
+webhook and kividb-operator 0.7.2 (with its CRDs) in `everest-system`.
 
 ### kividb-operator
 
-The chart has an optional dependency on `kividb-operator-chart` 0.7.1
+The chart has an optional dependency on `kividb-operator-chart` 0.7.2
 (`oci://ghcr.io/kividbio`), switched by `operator.enabled`, **on by default**.
 Values under `operator.` other than `enabled` go to the operator's chart; its
 web GUI is off here (`operator.gui.enabled: false`).
 
 - **The cluster already runs kividb-operator:** install with
   `--set operator.enabled=false`. The provider then uses that operator; it
-  needs 0.7.1 (the `kividb.io/v1alpha1` API). With the switch off the install
+  needs 0.7.2 (the `kividb.io/v1alpha1` API). With the switch off the install
   fails if the `kividbclusters.kividb.io` CRD is missing.
 - **Left on while another kividb-operator runs,** the install fails before it
   creates anything, instead of starting a second operator that would fight
@@ -100,6 +100,21 @@ web GUI is off here (`operator.gui.enabled: false`).
 
   With `operator.enabled=false`, upgrade the operator the way it was
   installed; check the compatibility table first.
+- **Upgrading to kividb-operator 0.7.2.** The operator's changelog: "Upgrading
+  rolls every pod of every cluster once, in the normal ordered rollout: a
+  cluster that sets no `spec.image` or `spec.agentImage` also moves to engine
+  1.3.0 and agent 0.7.2 in that rollout, and a master with no replica restarts
+  in place." The provider always sets `spec.image` from the Instance's
+  version: an Instance that names a version keeps it, and one that names none
+  follows the provider's default, now 1.3.0 (read the engine's
+  [1.3.0 notes](https://github.com/kividbio/kividb/blob/v1.3.0/docs/releases/v1.3.0.md)
+  first). Either way the pods roll once
+  for the agents' own token. Apply the new CRDs first (above). Every Instance
+  of this provider has at least one replica, so each master hands over to it
+  before it restarts. The
+  operator's `AgentTokenCurrent` condition turns `True` once every cluster's
+  agents take their own token; its changelog says to remove the old
+  `agent-token` key from the operator's Secret then.
 - **Uninstall.** `helm uninstall provider-kividb` removes the provider and,
   with the switch on, the operator. Delete the Instances first: without the
   operator nothing tears their KividbClusters down. The CRDs stay.
@@ -183,10 +198,10 @@ bucket) and the operator keeps a backup CronJob, `<name>-backup`.
 | Restore | a new Instance with `spec.dataSource` naming the Backup and the same storage in `spec.backup` (`examples/instance-from-backup.yaml`) | the provider creates the KividbCluster with `bootstrapFromSnapshot`; the operator seeds the volumes from the archive before the pods start. OpenEverest tracks it as the Restore `<name>-datasource`; the Instance reports `Restoring` until it is done |
 | Delete a backup | delete the `Backup` | with `deletionPolicy: Delete` (the default) the provider deletes the archive (a sharded run's whole folder) from the bucket; with `Retain` it stays |
 
-Limits, all from kividb-operator 0.7.1, refused with a message saying so:
+Limits, all from kividb-operator 0.7.2, refused with a message saying so:
 
 - **Restore only into a new, replicated Instance.** A `Restore` into a
-  running Instance fails ("kividb-operator 0.7.1 cannot restore into a
+  running Instance fails ("kividb-operator 0.7.2 cannot restore into a
   running instance; create a new Instance with spec.dataSource naming the
   Backup"). A sharded Instance with `spec.dataSource` is refused at
   admission. Sharded backups are taken and kept but cannot be restored by
@@ -199,7 +214,7 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
   Without a schedule nothing is pruned.
 - Changing the retention count (adding or removing a schedule with one
   included) restarts the pods one at a time, with a switchover for the
-  master: kividb-operator 0.7.1 hands the count to each pod's agent.
+  master: kividb-operator 0.7.2 hands the count to each pod's agent.
 - Backups wait for the cluster to run with a ready master.
 - S3 over TLS: `spec.tls.insecureSkipVerify` is honoured; a custom CA is not
   (the operator's backup agent has no CA setting).
@@ -211,7 +226,7 @@ Limits, all from kividb-operator 0.7.1, refused with a message saying so:
 
 KiviDB ships four builds of each version. The engine parameter `variant`
 picks one; the image is the version's image with the build's tag suffix
-(`docker.io/kividb/kividb:v1.2.2-lua`):
+(`docker.io/kividb/kividb:v1.3.0-lua`):
 
 | `spec.components.engine.parameters.variant` | Build |
 |---|---|
@@ -249,11 +264,11 @@ spec:
   `scheme: rediss`, `tls: "true"` and the CA as `ca.crt` (when the
   certificate Secret has one). Without TLS, `scheme` is `redis`.
 - The plaintext port 6380 stays open (`plaintextPort` in the connection
-  Secret): kividb-operator 0.7.1 always configures it, and replication
+  Secret): kividb-operator 0.7.2 always configures it, and replication
   between the pods uses it. TLS is between clients and the server; clients
   are not asked for certificates.
 - Refused with a message: TLS on the `standard` or `lua` build ("has no
-  TLS listener"), and TLS on a sharded Instance (kividb-operator 0.7.1
+  TLS listener"), and TLS on a sharded Instance (kividb-operator 0.7.2
   announces only the plaintext port to cluster clients). A variant name
   other than the four is refused by the schema.
 - Turning TLS off later points the connection Secret back at 6380 and
@@ -282,7 +297,7 @@ spec:
 ```
 
 - The settings go to the master Service (`<name>-master`), which kividb-operator
-  0.7.1 creates and owns; the replicas Service stays `ClusterIP`. The type
+  0.7.2 creates and owns; the replicas Service stays `ClusterIP`. The type
   can be changed on a running Instance, and removing `service` sets it back
   to `ClusterIP`.
 - The connection Secret gains `exposure` (`NodePort` or `LoadBalancer`) and
@@ -306,7 +321,7 @@ spec:
 ## Volume resize
 
 Raise `spec.components.engine.storage.size` to grow the volumes of a
-running Instance (`examples/instance-resize.yaml`). kividb-operator 0.7.1
+running Instance (`examples/instance-resize.yaml`). kividb-operator 0.7.2
 cannot do this itself (a StatefulSet's claim templates cannot change), so
 the provider asks each of the Instance's PersistentVolumeClaims for the new
 size, and the StorageClass's CSI driver grows the volume, online where the
@@ -346,7 +361,7 @@ spec:
 ```
 
 - The provider writes them into the Instance's `KividbConfig` (named after
-  the Instance, shared with TLS); kividb-operator 0.7.1 renders them into
+  the Instance, shared with TLS); kividb-operator 0.7.2 renders them into
   kividb.conf and restarts the pods one at a time, with a switchover for
   the master. Removing `configuration` restores the defaults the same way.
 - Refused at admission, with the reason: settings the operator or the
@@ -369,7 +384,7 @@ spec:
 The provider takes part in OpenEverest monitoring as a source of metrics
 (`definition/monitoring.yaml`: component type `kividb`, `metrics:
 Exporter`). KiviDB has no OpenMetrics endpoint of its own; kividb-operator
-0.7.1 can run a redis_exporter sidecar in every pod (port `metrics`, 9121),
+0.7.2 can run a redis_exporter sidecar in every pod (port `metrics`, 9121),
 and the provider turns it on while it is needed:
 
 - while a monitoring class bound to the Instance (through
@@ -394,11 +409,11 @@ classes that select on a component kind see `kividb`.
 |---|---|
 | Replicated cluster (topology `replication`): one master and N replicas | tested |
 | Sharded cluster (topology `sharded`, KiviDB cluster mode): `spec.topology.parameters.shards` shards of a master and N replicas | tested (2 shards x 2 pods, then 3) |
-| Scale replicas | tested: `engine.replicas` maps to the operator's `spec.replicas`; at least 1 (kividb-operator 0.7.1 runs its default of 2 when given 0, so 0 is refused) |
+| Scale replicas | tested: `engine.replicas` maps to the operator's `spec.replicas`; at least 1 (kividb-operator 0.7.2 runs its default of 2 when given 0, so 0 is refused) |
 | Change the shard count | tested: 2 -> 3 shards, the operator moves the slots, every key stays readable |
-| Change the version | tested: `spec.version` 1.2.1 -> 1.2.2 rolls the pods, data kept |
+| Change the version | tested: `spec.version` 1.2.2 -> 1.3.0 rolls the pods, data kept |
 | Delete | tested, with the volumes kept (and picked up by a new Instance of the same name) and with them removed: see "Volumes on delete" |
-| Version list | `definition/versions.yaml`: 1.2.2 (default), 1.2.1 (deprecated) |
+| Version list | `definition/versions.yaml`: 1.3.0 (default), 1.2.2, 1.2.1 (deprecated) |
 | Resources and volume size | tested; growing the volumes too, where the StorageClass allows expansion: see "Volume resize" |
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
@@ -414,11 +429,11 @@ classes that select on a component kind see `kividb`.
 ## Not yet implemented
 
 - Point-in-time recovery, restore into a running Instance, restore into a
-  sharded Instance: kividb-operator 0.7.1 cannot do them (see "Backups and
+  sharded Instance: kividb-operator 0.7.2 cannot do them (see "Backups and
   restore").
 - Monitoring beyond metrics: connection sources, class-requested pod
   annotations, ProviderManaged integrations (see "Monitoring").
-- External exposure of a sharded Instance: kividb-operator 0.7.1 makes its
+- External exposure of a sharded Instance: kividb-operator 0.7.2 makes its
   Services ClusterIP only (see "Exposure" for the manual way).
 - Scheduling policy, presets (`values.yaml` `presets` is empty).
 

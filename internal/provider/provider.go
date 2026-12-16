@@ -106,7 +106,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 	}); err != nil {
 		return err
 	}
-	// kividb-operator 0.7.1 does not grow volumes (the StatefulSet's claim
+	// kividb-operator 0.7.2 does not grow volumes (the StatefulSet's claim
 	// templates are immutable), so the provider asks the claims for the size.
 	return growVolumes(c)
 }

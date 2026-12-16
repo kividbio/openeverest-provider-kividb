@@ -1,6 +1,6 @@
 # A new replicated Instance seeded from the Backup kv-before-migration
 # (examples/instance-with-backups.yaml). It must name the same
-# BackupStorage. kividb-operator 0.7.1 restores only into a new cluster, and
+# BackupStorage. kividb-operator 0.7.2 restores only into a new cluster, and
 # only a replicated one: there is no in-place restore and no restore into a
 # sharded Instance.
 apiVersion: core.openeverest.io/v1alpha1
@@ -10,7 +10,7 @@ metadata:
 spec:
   providerRef:
     name: kividb
-  version: "1.2.2"
+  version: "1.3.0"
   topology:
     type: replication
   dataSource:

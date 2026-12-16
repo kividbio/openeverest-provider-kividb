@@ -76,7 +76,7 @@ func tlsOf(in *corev1alpha1.Instance) *definition.TLSParameters {
 }
 
 // variantImage is the image of a build: the standard image's tag with the
-// variant's suffix (docker.io/kividb/kividb:v1.2.2 -> ...:v1.2.2-lua). An
+// variant's suffix (docker.io/kividb/kividb:v1.3.0 -> ...:v1.3.0-lua). An
 // image pinned by digest or without a tag is returned as it is.
 func variantImage(image string, v components.Variant) string {
 	if v == "" || v == components.VariantStandard || strings.Contains(image, "@") {

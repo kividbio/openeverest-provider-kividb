@@ -12,10 +12,10 @@ echo "OPENEVEREST_VERSION=${OPENEVEREST_VERSION}"
 
 # kividb-operator: the chart dependency (charts/provider-kividb/Chart.yaml)
 # and the Go module (go.mod).
-export KIVIDB_OPERATOR_VERSION=${KIVIDB_OPERATOR_VERSION:-"0.7.1"}
+export KIVIDB_OPERATOR_VERSION=${KIVIDB_OPERATOR_VERSION:-"0.7.2"}
 echo "KIVIDB_OPERATOR_VERSION=${KIVIDB_OPERATOR_VERSION}"
 
 # The engine versions the suites use (definition/versions.yaml): the core
 # suite starts at the older one and changes to the newer one.
-export KIVIDB_ENGINE_VERSIONS=${KIVIDB_ENGINE_VERSIONS:-"1.2.1 1.2.2"}
+export KIVIDB_ENGINE_VERSIONS=${KIVIDB_ENGINE_VERSIONS:-"1.2.2 1.3.0"}
 echo "KIVIDB_ENGINE_VERSIONS=${KIVIDB_ENGINE_VERSIONS}"

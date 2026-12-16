@@ -41,6 +41,6 @@ dependencies:
   # the README, "kividb-operator".
   - name: kividb-operator-chart
     alias: operator
-    version: "0.7.1"
+    version: "0.7.2"
     repository: oci://ghcr.io/kividbio
     condition: operator.enabled

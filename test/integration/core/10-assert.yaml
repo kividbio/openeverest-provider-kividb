@@ -1,5 +1,5 @@
 # What the provider creates from 10-create-instance.yaml: the KividbCluster
-# (version 1.2.1 resolved to its image, replicas, port, volume, ACL config),
+# (version 1.2.2 resolved to its image, replicas, port, volume, ACL config),
 # the KividbAclConfig that points at the generated password, and the password
 # Secret. Chainsaw asserts are partial: only the fields listed are checked.
 apiVersion: kividb.io/v1alpha1
@@ -7,7 +7,7 @@ kind: KividbCluster
 metadata:
   name: kv
 spec:
-  image: docker.io/kividb/kividb:v1.2.1
+  image: docker.io/kividb/kividb:v1.2.2
   variant: standard
   replicas: 1
   port: 6380

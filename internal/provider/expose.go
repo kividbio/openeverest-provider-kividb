@@ -68,12 +68,12 @@ func validateService(in *corev1alpha1.Instance) field.ErrorList {
 		if t != corev1.ServiceTypeClusterIP {
 			errs = append(errs, field.Forbidden(path.Child("serviceType"),
 				"a sharded Instance is reachable inside the Kubernetes cluster only (ClusterIP): cluster clients follow "+
-					"each node's announced address, and kividb-operator 0.7.1 creates no per-node load balancers; "+
+					"each node's announced address, and kividb-operator 0.7.2 creates no per-node load balancers; "+
 					"see the README, \"Exposure\", for exposing the pods by hand"))
 		}
 		if len(svc.Annotations) > 0 || svc.LoadBalancerService != nil {
 			errs = append(errs, field.Forbidden(path,
-				"a sharded Instance's Services are made by kividb-operator 0.7.1 without annotations or load-balancer settings"))
+				"a sharded Instance's Services are made by kividb-operator 0.7.2 without annotations or load-balancer settings"))
 		}
 		return errs
 	}

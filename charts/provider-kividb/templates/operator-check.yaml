@@ -6,8 +6,10 @@ client-side --dry-run cannot read the cluster and skip them.
 operator.enabled=true (the default) installs kividb-operator as a subchart.
 Two operators would reconcile the same KividbClusters against each other, so
 the install fails when one that this release did not install is already there:
-its ClusterRole kividb-operator-manager-role (a fixed name in both the
-operator's chart and its kustomize manifests) belongs to another release or to
+its ClusterRole kividb-operator-manager-role (the name in the operator's
+kustomize manifests, and in its chart for a release named kividb-operator;
+from 0.7.2 the chart names the role after any other release) belongs to
+another release or to
 none, or a Deployment labelled app.kubernetes.io/name=kividb-operator runs
 outside this release.
 
@@ -39,7 +41,7 @@ KividbCluster CRD is missing.
 {{- end }}
 {{- else }}
 {{- if not (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "kividbclusters.kividb.io") }}
-{{- fail "operator.enabled=false, but the cluster has no kividbclusters.kividb.io CRD: install kividb-operator 0.7.1 first, or leave operator.enabled=true to install it with this chart." }}
+{{- fail "operator.enabled=false, but the cluster has no kividbclusters.kividb.io CRD: install kividb-operator 0.7.2 first, or leave operator.enabled=true to install it with this chart." }}
 {{- end }}
 {{- end }}
 {{- end }}

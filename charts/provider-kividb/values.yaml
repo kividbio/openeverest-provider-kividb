@@ -174,12 +174,12 @@ leaderElection:
   # -- Enable leader election (recommended for HA deployments)
   enabled: true
 
-# kividb-operator, installed as a subchart (kividb-operator-chart 0.7.1 from
+# kividb-operator, installed as a subchart (kividb-operator-chart 0.7.2 from
 # oci://ghcr.io/kividbio). Every key below other than "enabled" is passed to
 # that chart: see its values.yaml for the rest.
 operator:
   # -- Install kividb-operator with this chart. Set false when the cluster
-  # already runs kividb-operator 0.7.1: the provider then uses it, and the
+  # already runs kividb-operator 0.7.2: the provider then uses it, and the
   # install fails if its KividbCluster CRD is missing. Left true while
   # another kividb-operator runs, the install fails instead of adding a
   # second one (templates/operator-check.yaml).

@@ -275,7 +275,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	if restore.Name != in.Name+controller.DataSourceRestoreNameSuffix || in.Spec.DataSource == nil {
 		return controller.RestoreExecutionStatus{
 			State: backupv1alpha1.RestoreStateFailed,
-			Message: "kividb-operator 0.7.1 cannot restore into a running instance; " +
+			Message: "kividb-operator 0.7.2 cannot restore into a running instance; " +
 				"create a new Instance with spec.dataSource naming the Backup",
 		}, nil
 	}
