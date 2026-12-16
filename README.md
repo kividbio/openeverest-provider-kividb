@@ -11,9 +11,9 @@ too, unless told to use one already in the cluster.
 OpenEverest 2.0.0-alpha.1, kividb-operator 0.7.2 and the KiviDB 1.3.0 / 1.2.2
 engine images (2026-12-16): replicated and sharded clusters, backups and
 restore, engine variants and TLS, exposure, volume growth, engine settings
-and metrics. Alpha software on both sides: expect changes. No image, chart
-or release is published yet; until the first release, install from a clone
-of this repository ([From a checkout](#from-a-checkout)).
+and metrics. Alpha software on both sides: expect changes. The first release
+is `v0.1.0`: the image and the chart install from the registry
+([Install](#install)).
 
 ## Where it is published
 
@@ -43,9 +43,9 @@ main branch are not part of it.
 
 ## Install
 
-OpenEverest 2.0.0-alpha.1 must be installed first. From the first release
-(`v0.1.0`) on, the chart installs from the registry; before it, use the chart
-in a clone as [From a checkout](#from-a-checkout) shows:
+OpenEverest 2.0.0-alpha.1 must be installed first. The chart installs from
+the registry; to install from a clone instead, see
+[From a checkout](#from-a-checkout):
 
 ```sh
 helm install provider-kividb oci://ghcr.io/kividbio/openeverest-provider-kividb-chart \
