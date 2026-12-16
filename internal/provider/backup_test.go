@@ -98,8 +98,13 @@ func TestSnapshotStatus(t *testing.T) {
 	}
 	snap.Status = kividbv1alpha1.KividbSnapshotStatus{Phase: kividbv1alpha1.SnapshotSucceeded, SizeBytes: 2048, ObjectKey: "k"}
 	got := snapshotStatus(snap)
-	if got.State != backupv1alpha1.BackupStateSucceeded || got.Size == nil || *got.Size != "2Ki" {
+	if got.State != backupv1alpha1.BackupStateSucceeded || got.Size == nil || *got.Size != "2.0 KiB" {
 		t.Errorf("succeeded: got %+v", got)
+	}
+	for bytes, want := range map[int64]string{1: "1 B", 219: "219 B", 1023: "1023 B", 1024: "1.0 KiB", 1536: "1.5 KiB", 5 << 20: "5.0 MiB", 5 << 30: "5.0 GiB", 3 << 40: "3.0 TiB", 3 << 50: "3072.0 TiB"} {
+		if size := snapshotSize(bytes); size != want {
+			t.Errorf("size of %d bytes: got %q, want %q", bytes, size, want)
+		}
 	}
 	snap.Status = kividbv1alpha1.KividbSnapshotStatus{Phase: kividbv1alpha1.SnapshotFailed, Error: "no bucket"}
 	if got := snapshotStatus(snap); got.State != backupv1alpha1.BackupStateFailed || got.Message != "no bucket" {
