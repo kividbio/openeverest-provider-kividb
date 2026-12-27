@@ -144,6 +144,18 @@ pods_ready() {
   [ "$total" = "$2" ] && [ "$good" = "$2" ]
 }
 
+# pods_can_back_up <instance> <n>: exactly n KiviDB pods, all containers ready,
+# each started with the backup storage's settings. Turning backups on rolls the
+# pods; the Instance can still read Ready before the rollout has begun.
+pods_can_back_up() {
+  local lines total good
+  lines=$(kc get pods -l "kividb.io/cluster=$1,app.kubernetes.io/name=kividb" \
+    -o jsonpath='{range .items[*]}{.spec.containers[*].env[?(@.name=="S3_BUCKET")].name} {.status.containerStatuses[*].ready}{"\n"}{end}')
+  total=$(printf '%s\n' "$lines" | grep -c . || true)
+  good=$(printf '%s\n' "$lines" | grep -v false | grep -c '^S3_BUCKET .*true' || true)
+  [ "$total" = "$2" ] && [ "$good" = "$2" ]
+}
+
 # replica_has <instance> <key> <value>: the replicas Service serves the value.
 replica_has() {
   local sec host pass

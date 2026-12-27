@@ -3,9 +3,11 @@
 spec:
   componentTypes:
     kividb:
-      defaultVersion: 1.3.0
+      defaultVersion: 1.3.1
       kind: kividb
       versions:
+        - image: docker.io/kividb/kividb:v1.3.1
+          version: 1.3.1
         - image: docker.io/kividb/kividb:v1.3.0
           version: 1.3.0
         - image: docker.io/kividb/kividb:v1.2.2
@@ -38,7 +40,7 @@ spec:
                 Variant is the build of the KiviDB engine image: standard (no TLS, no
                 Lua), lua (Lua scripting: EVAL, EVALSHA, FUNCTION), tls (a TLS
                 listener) or full (TLS and Lua). The image is the version's image with
-                the variant's tag suffix (v1.3.0-lua). Changing it rolls the pods.
+                the variant's tag suffix (v1.3.1-lua). Changing it rolls the pods.
               enum:
                 - standard
                 - lua
@@ -47,7 +49,7 @@ spec:
               type: string
           type: object
       type: kividb
-  defaultVersion: 1.3.0
+  defaultVersion: 1.3.1
   monitoring:
     componentTypes:
       kividb:
@@ -331,6 +333,9 @@ spec:
         - resources
         - volumes
   versions:
+    - components:
+        engine: 1.3.1
+      name: 1.3.1
     - components:
         engine: 1.3.0
       name: 1.3.0

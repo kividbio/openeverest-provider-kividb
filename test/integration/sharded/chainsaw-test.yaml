@@ -75,6 +75,7 @@ spec:
             content: |
               . ../lib.sh
               kc patch instance kvs --type merge -p '{"spec":{"backup":{"enabled":true,"classRef":{"name":"kividb-snapshot"},"storages":[{"storageRef":{"name":"s3"}}]}}}'
+              wait_until 600 "every pod has the backup settings" pods_can_back_up kvs 4
               wait_ready kvs 600
               wait_until 120 "the operator's backup CronJob" kc get cronjob kvs-backup
               kc wait --for=condition=Ready pod/s3cli --timeout=300s

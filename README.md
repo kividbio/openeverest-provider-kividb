@@ -12,7 +12,7 @@ OpenEverest 2.0.0-alpha.1, kividb-operator 0.7.2 and the KiviDB 1.3.0 / 1.2.2
 engine images (2026-12-16): replicated and sharded clusters, backups and
 restore, engine variants and TLS, exposure, volume growth, engine settings
 and metrics. Alpha software on both sides: expect changes. The current release
-is `v0.1.1`: the image and the chart install from the registry
+is `v0.1.2`: the image and the chart install from the registry
 ([Install](#install)).
 
 ## Where it is published
@@ -33,7 +33,7 @@ still named `provider-kividb`. Both are published by the workflows in
 
 | Provider | OpenEverest | Provider SDK | kividb-operator | KiviDB engine |
 |---|---|---|---|---|
-| `0.1.x` | 2.0.0-alpha.1 | v0.4.0 | 0.7.2 (bundled by default) | 1.3.0 (default), 1.2.2, 1.2.1 |
+| `0.1.x` | 2.0.0-alpha.1 | v0.4.0 | 0.7.2 (bundled by default) | 1.3.1 (default), 1.3.0, 1.2.2, 1.2.1 |
 
 Built with Go 1.27.1 (`go.mod`) against `github.com/openeverest/openeverest/v2`
 v2.0.0-alpha.1 and `github.com/kividbio/kividb-operator` v0.7.2. The chart
@@ -49,7 +49,7 @@ the registry; to install from a clone instead, see
 
 ```sh
 helm install provider-kividb oci://ghcr.io/kividbio/openeverest-provider-kividb-chart \
-  --version 0.1.1 --namespace everest-system
+  --version 0.1.2 --namespace everest-system
 ```
 
 This installs the provider, its `Provider` resource `kividb`, its admission
@@ -106,8 +106,8 @@ web GUI is off here (`operator.gui.enabled: false`).
   1.3.0 and agent 0.7.2 in that rollout, and a master with no replica restarts
   in place." The provider always sets `spec.image` from the Instance's
   version: an Instance that names a version keeps it, and one that names none
-  follows the provider's default, now 1.3.0 (read the engine's
-  [1.3.0 notes](https://github.com/kividbio/kividb/blob/v1.3.0/docs/releases/v1.3.0.md)
+  follows the provider's default, now 1.3.1 (read the engine's
+  [1.3.1 notes](https://github.com/kividbio/kividb/blob/v1.3.1/docs/releases/v1.3.1.md)
   first). Either way the pods roll once
   for the agents' own token. Apply the new CRDs first (above). Every Instance
   of this provider has at least one replica, so each master hands over to it
@@ -413,7 +413,7 @@ classes that select on a component kind see `kividb`.
 | Change the shard count | tested: 2 -> 3 shards, the operator moves the slots, every key stays readable |
 | Change the version | tested: `spec.version` 1.2.2 -> 1.3.0 rolls the pods, data kept |
 | Delete | tested, with the volumes kept (and picked up by a new Instance of the same name) and with them removed: see "Volumes on delete" |
-| Version list | `definition/versions.yaml`: 1.3.0 (default), 1.2.2, 1.2.1 (deprecated) |
+| Version list | `definition/versions.yaml`: 1.3.1 (default), 1.3.0, 1.2.2, 1.2.1 (deprecated) |
 | Resources and volume size | tested; growing the volumes too, where the StorageClass allows expansion: see "Volume resize" |
 | Credentials | a 32-character password is generated into `<name>-password` and given to the operator through a `KividbAclConfig` named `<name>`; clients without it get `NOAUTH` |
 | Connection details | in the Secret the Instance names in `status.connectionSecretRef` (`<name>-conn`): host, port 6380, user `default`, password, `redis://` URI, `replicasHost` for reads. Replicated: host `<name>-master.<ns>.svc`. Sharded: host `<name>.<ns>.svc` (a seed for a Redis Cluster client), plus `clusterMode: "true"` and `shards` |
