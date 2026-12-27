@@ -97,6 +97,7 @@ spec:
             content: |
               . ../lib.sh
               kc patch instance kv --type merge -p '{"spec":{"backup":{"enabled":true,"classRef":{"name":"kividb-snapshot"},"storages":[{"storageRef":{"name":"s3"}}]}}}'
+              wait_until 600 "every pod has the backup settings" pods_can_back_up kv 2
               wait_ready kv
               wait_until 120 "KividbSnapshotConfig kv-snapshots" cluster_field_is kv .spec.snapshotConfigRef.name kv-snapshots
               wait_until 120 "the operator's backup CronJob" kc get cronjob kv-backup
