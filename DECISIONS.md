@@ -202,8 +202,10 @@ its endpoint is published in `status.monitoring.sources`.
 The engine catalog has 1.3.1 as the default, and keeps 1.3.0, 1.2.2 and 1.2.1
 (deprecated). 1.3.1 is a patch release of 1.3.0, so an Instance moves from
 1.3.0 by changing `spec.version`; the pods roll replicas first. The bundled
-operator stays 0.7.2: the provider always passes `spec.image` from the
-Instance's version, so the operator's own default engine does not matter here.
+operator stays 0.7.2: the provider always sets `spec.image` (from the
+Instance's version, or from `spec.components.engine.image` when that is set, and
+then changing the version does not change the image), so the operator's own
+default engine does not matter here.
 
 ### kividb-operator 0.7.2 and KiviDB 1.3.0 (2026-12-16)
 
