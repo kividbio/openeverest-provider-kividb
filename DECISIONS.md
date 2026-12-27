@@ -197,7 +197,7 @@ its endpoint is published in `status.monitoring.sources`.
 - **Component kind** stays `kividb`; classes that filter on `redis` or
   `valkey` dashboards will not match it. See "Still open".
 
-### KiviDB 1.3.1 (2026-12-25)
+### KiviDB 1.3.1 (2026-12-27)
 
 The engine catalog has 1.3.1 as the default, and keeps 1.3.0, 1.2.2 and 1.2.1
 (deprecated). 1.3.1 is a patch release of 1.3.0, so an Instance moves from
