@@ -107,7 +107,7 @@ web GUI is off here (`operator.gui.enabled: false`).
   in place." The provider always sets `spec.image` from the Instance's
   version: an Instance that names a version keeps it, and one that names none
   follows the provider's default, now 1.3.2 (read the engine's
-  [1.3.2 notes](https://github.com/kividbio/kividb/blob/v1.3.2/docs/releases/v1.3.2.md)
+  [1.3.2 notes](https://github.com/kividbio/kividb/releases/tag/v1.3.2)
   first). Either way the pods roll once
   for the agents' own token. Apply the new CRDs first (above). Every Instance
   of this provider has at least one replica, so each master hands over to it
